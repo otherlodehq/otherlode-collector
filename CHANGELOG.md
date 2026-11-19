@@ -9,6 +9,14 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+### Added
+
+- **The application's SBOM.** The collector knows the SBOM report that the agent sends with a manifest from its next release on: where the agent found the SBOM, its components with their scope, its dependency edges, and each dependency's match with a component. Redaction keeps these fields, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `sbom` and `sbom_components` when the manifest carries a report. Upgrade the collector before the agent that sends them.
+
+### Fixed
+
+- **A client that disconnects while it waits for a decode slot** is counted as `canceled`, as documented. A disconnect at one moment of the wait was counted as `timeout`.
+
 ## [0.1.0] - 2026-11-13
 
 The first release of the Otherlode collector, an optional service that receives what Otherlode agents send. It checks each payload, can redact it, and forwards it to Otherlode. It stores nothing. Docs: https://otherlode.dev/docs.
