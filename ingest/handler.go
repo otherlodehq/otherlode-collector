@@ -517,7 +517,7 @@ func (h *Handler) acquire(ctx, requestCtx context.Context, w http.ResponseWriter
 }
 
 func (h *Handler) admit(ctx, requestCtx context.Context, wait time.Duration) admission {
-	if ctx.Err() != nil || wait <= 0 {
+	if requestCtx.Err() != nil || ctx.Err() != nil || wait <= 0 {
 		if requestCtx.Err() != nil {
 			return canceled
 		}

@@ -2077,30 +2077,35 @@ func TestHandler_DeadlinePassedBeforeErr_CountsTimeout(t *testing.T) {
 	}
 }
 
-type canceledAfterFirstCheckCtx struct {
+type clientCtx struct {
 	context.Context
-	checks atomic.Int32
+	canceled atomic.Bool
 }
 
-func (c *canceledAfterFirstCheckCtx) Err() error {
-	if c.checks.Add(1) == 1 {
-		return nil
+func (c *clientCtx) Err() error {
+	if c.canceled.Load() {
+		return context.Canceled
 	}
-	return context.Canceled
+	return nil
 }
 
-func (c *canceledAfterFirstCheckCtx) Done() <-chan struct{} {
-	done := make(chan struct{})
-	close(done)
-	return done
+type canceledByClientCtx struct {
+	context.Context
+	client *clientCtx
+}
+
+func (c *canceledByClientCtx) Err() error {
+	c.client.canceled.Store(true)
+	return context.Canceled
 }
 
 func TestHandler_Admit_ClientCancelBetweenChecksCountsCanceled(t *testing.T) {
 	h := NewHandler(&ctxSink{fn: func(context.Context) ([]Notice, error) { return nil, nil }}, nil, WithMaxConcurrentDecodes(1))
 	h.slots <- struct{}{}
-	ctx := &canceledAfterFirstCheckCtx{Context: context.Background()}
+	client := &clientCtx{Context: context.Background()}
+	budget := &canceledByClientCtx{Context: context.Background(), client: client}
 
-	if got := h.admit(ctx, ctx, time.Hour); got != canceled {
+	if got := h.admit(budget, client, time.Hour); got != canceled {
 		t.Errorf("admit = %d, want canceled (%d)", got, canceled)
 	}
 }
