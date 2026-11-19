@@ -988,7 +988,7 @@ func TestRedaction_SbomFields_PassIntactAndAreNotFlagged(t *testing.T) {
 	if got.GetResource().GetFieldsStripped() {
 		t.Fatal("fields_stripped set on a manifest whose fields are all known")
 	}
-	if got.GetSbom().GetLocation() == "" || len(got.GetSbom().GetDependencies()) != 1 || got.GetSbom().GetComponents()[0].GetScope() != otherlodepb.SbomScope_SBOM_SCOPE_OPTIONAL {
+	if got.GetSbom().GetLocation() == "" || len(got.GetSbom().GetDependencies()) != 1 || len(got.GetSbom().GetComponents()) != 1 || got.GetSbom().GetComponents()[0].GetScope() != otherlodepb.SbomScope_SBOM_SCOPE_OPTIONAL {
 		t.Fatalf("test setup: the SBOM fields did not decode: %v", got.GetSbom())
 	}
 	if !proto.Equal(got.GetSbom(), want.(*otherlodepb.ProbeManifest).GetSbom()) || !proto.Equal(got.GetDependencies()[0], want.(*otherlodepb.ProbeManifest).GetDependencies()[0]) {
