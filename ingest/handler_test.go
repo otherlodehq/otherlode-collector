@@ -2076,3 +2076,31 @@ func TestHandler_DeadlinePassedBeforeErr_CountsTimeout(t *testing.T) {
 		t.Errorf("IngestRejected(manifest, timeout) = %d, want %d", got, timeoutBefore+50)
 	}
 }
+
+type canceledAfterFirstCheckCtx struct {
+	context.Context
+	checks atomic.Int32
+}
+
+func (c *canceledAfterFirstCheckCtx) Err() error {
+	if c.checks.Add(1) == 1 {
+		return nil
+	}
+	return context.Canceled
+}
+
+func (c *canceledAfterFirstCheckCtx) Done() <-chan struct{} {
+	done := make(chan struct{})
+	close(done)
+	return done
+}
+
+func TestHandler_Admit_ClientCancelBetweenChecksCountsCanceled(t *testing.T) {
+	h := NewHandler(&ctxSink{fn: func(context.Context) ([]Notice, error) { return nil, nil }}, nil, WithMaxConcurrentDecodes(1))
+	h.slots <- struct{}{}
+	ctx := &canceledAfterFirstCheckCtx{Context: context.Background()}
+
+	if got := h.admit(ctx, ctx, time.Hour); got != canceled {
+		t.Errorf("admit = %d, want canceled (%d)", got, canceled)
+	}
+}
