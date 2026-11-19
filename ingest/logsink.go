@@ -43,8 +43,8 @@ func (s *LogSink) AcceptDeltaBatch(_ context.Context, batch *otherlodepb.DeltaBa
 	return nil, nil
 }
 
-// AcceptManifest logs the manifest's identity and the size of each list it
-// carries. It never fails.
+// AcceptManifest logs the manifest's identity, the size of each list it
+// carries and the state of its SBOM report when it has one. It never fails.
 func (s *LogSink) AcceptManifest(_ context.Context, manifest *otherlodepb.ProbeManifest) ([]Notice, error) {
 	attrs := []any{
 		"namespace", manifest.GetResource().GetServiceNamespace(),
@@ -71,6 +71,9 @@ func (s *LogSink) AcceptManifest(_ context.Context, manifest *otherlodepb.ProbeM
 	}
 	if since := manifest.GetCountsPendingSince(); since != 0 {
 		attrs = append(attrs, "counts_pending_since", since)
+	}
+	if report := manifest.GetSbom(); report != nil {
+		attrs = append(attrs, "sbom", sbomStateName(report.GetState()), "sbom_components", len(report.GetComponents()))
 	}
 	s.logger.Info("received probe manifest", attrs...)
 	return nil, nil
@@ -153,4 +156,17 @@ func declaredReferencedClassCount(classes []*otherlodepb.DeclaredClass) int {
 		}
 	}
 	return n
+}
+
+func sbomStateName(state otherlodepb.SbomState) string {
+	switch state {
+	case otherlodepb.SbomState_SBOM_FOUND:
+		return "found"
+	case otherlodepb.SbomState_SBOM_NOT_FOUND:
+		return "not_found"
+	case otherlodepb.SbomState_SBOM_UNREADABLE:
+		return "unreadable"
+	default:
+		return "unspecified"
+	}
 }

@@ -176,3 +176,75 @@ func TestLogSink_ClassListing_LogsIdentityChunkAndNameCount(t *testing.T) {
 		}
 	}
 }
+
+func TestLogSink_LogsTheSbomStateAndComponentCount(t *testing.T) {
+	var buf bytes.Buffer
+	sink := ingest.NewLogSink(slog.New(slog.NewJSONHandler(&buf, nil)))
+	manifest := &otherlodepb.ProbeManifest{
+		Resource: &otherlodepb.ResourceAttributes{ServiceName: "svc", ServiceInstanceId: "i1", RunId: "run-1"},
+		Sbom: &otherlodepb.SbomReport{
+			State:      otherlodepb.SbomState_SBOM_FOUND,
+			Components: []*otherlodepb.SbomComponent{{Ref: "a"}, {Ref: "b"}, {Ref: "c"}},
+		},
+	}
+
+	if _, err := sink.AcceptManifest(context.Background(), manifest); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &record); err != nil {
+		t.Fatalf("decode log line %s: %v", buf.String(), err)
+	}
+	if record["sbom"] != "found" {
+		t.Errorf("log line %s has sbom %v, want found", buf.String(), record["sbom"])
+	}
+	if record["sbom_components"] != float64(3) {
+		t.Errorf("log line %s has sbom_components %v, want 3", buf.String(), record["sbom_components"])
+	}
+}
+
+func TestLogSink_NamesEachSbomState(t *testing.T) {
+	cases := map[otherlodepb.SbomState]string{
+		otherlodepb.SbomState_SBOM_FOUND:             "found",
+		otherlodepb.SbomState_SBOM_NOT_FOUND:         "not_found",
+		otherlodepb.SbomState_SBOM_UNREADABLE:        "unreadable",
+		otherlodepb.SbomState_SBOM_STATE_UNSPECIFIED: "unspecified",
+		otherlodepb.SbomState(99):                    "unspecified",
+	}
+	for state, want := range cases {
+		var buf bytes.Buffer
+		sink := ingest.NewLogSink(slog.New(slog.NewJSONHandler(&buf, nil)))
+		manifest := &otherlodepb.ProbeManifest{Sbom: &otherlodepb.SbomReport{State: state}}
+		if _, err := sink.AcceptManifest(context.Background(), manifest); err != nil {
+			t.Fatalf("accept manifest: %v", err)
+		}
+		var record map[string]any
+		if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &record); err != nil {
+			t.Fatalf("decode log line %s: %v", buf.String(), err)
+		}
+		if record["sbom"] != want {
+			t.Errorf("state %v logged sbom %v, want %s", state, record["sbom"], want)
+		}
+	}
+}
+
+func TestLogSink_LogsNoSbomAttributesWithoutAReport(t *testing.T) {
+	var buf bytes.Buffer
+	sink := ingest.NewLogSink(slog.New(slog.NewJSONHandler(&buf, nil)))
+	manifest := &otherlodepb.ProbeManifest{Resource: &otherlodepb.ResourceAttributes{ServiceName: "svc"}}
+
+	if _, err := sink.AcceptManifest(context.Background(), manifest); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &record); err != nil {
+		t.Fatalf("decode log line %s: %v", buf.String(), err)
+	}
+	for _, key := range []string{"sbom", "sbom_components"} {
+		if _, ok := record[key]; ok {
+			t.Errorf("log line %s has %s, want none", buf.String(), key)
+		}
+	}
+}

@@ -124,6 +124,8 @@ To send what the collector receives on to Otherlode, set `OTHERLODE_COLLECTOR_FO
 
 Run the latest collector. [How the collector works](how-it-works) explains why. The release workflow tags each release image `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version. `latest` follows every release.
 
+Upgrade the collector before the agents that send to it. A collector with a blanking setting on drops the fields its release does not know, and Otherlode then makes no claim from that run.
+
 ### Check where an image was built
 
 Every release image carries a build provenance attestation from the release workflow. To check that an image came from a release tag, run `gh attestation verify`. Use the `X.Y.Z` tag of the release you run, and its `vX.Y.Z` tag in the identity:

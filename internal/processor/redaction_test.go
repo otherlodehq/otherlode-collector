@@ -931,3 +931,65 @@ func TestRedaction_On_ClassesFailedToInitializeKept(t *testing.T) {
 		t.Fatalf("probe kind = %v, want INITIALIZER_THREW", k)
 	}
 }
+
+func TestRedaction_SbomFields_PassIntactAndAreNotFlagged(t *testing.T) {
+	identity := protowire.AppendTag(nil, 2, protowire.BytesType)
+	identity = protowire.AppendString(identity, "lib")
+	dependency := protowire.AppendTag(nil, 1, protowire.VarintType)
+	dependency = protowire.AppendVarint(dependency, 1)
+	dependency = protowire.AppendTag(dependency, 2, protowire.BytesType)
+	dependency = protowire.AppendBytes(dependency, identity)
+	dependency = protowire.AppendTag(dependency, 7, protowire.VarintType)
+	dependency = protowire.AppendVarint(dependency, 1)
+	dependency = protowire.AppendTag(dependency, 8, protowire.BytesType)
+	dependency = protowire.AppendString(dependency, "pkg:maven/com.example/lib@1.0")
+	component := protowire.AppendTag(nil, 1, protowire.BytesType)
+	component = protowire.AppendString(component, "pkg:maven/com.example/lib@1.0")
+	for field, value := range map[protowire.Number]string{2: "com.example", 3: "lib", 4: "1.0"} {
+		component = protowire.AppendTag(component, field, protowire.BytesType)
+		component = protowire.AppendString(component, value)
+	}
+	edge := protowire.AppendTag(nil, 1, protowire.BytesType)
+	edge = protowire.AppendString(edge, "root")
+	edge = protowire.AppendTag(edge, 2, protowire.BytesType)
+	edge = protowire.AppendString(edge, "pkg:maven/com.example/lib@1.0")
+	report := protowire.AppendTag(nil, 1, protowire.VarintType)
+	report = protowire.AppendVarint(report, 1)
+	for field, value := range map[protowire.Number]string{2: "", 3: "META-INF/sbom/application.cdx.json", 4: "root"} {
+		report = protowire.AppendTag(report, field, protowire.BytesType)
+		report = protowire.AppendString(report, value)
+	}
+	report = protowire.AppendTag(report, 5, protowire.BytesType)
+	report = protowire.AppendBytes(report, component)
+	report = protowire.AppendTag(report, 6, protowire.BytesType)
+	report = protowire.AppendBytes(report, edge)
+	b, err := proto.Marshal(manifestWith())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = protowire.AppendTag(b, 10, protowire.BytesType)
+	b = protowire.AppendBytes(b, dependency)
+	b = protowire.AppendTag(b, 25, protowire.BytesType)
+	b = protowire.AppendBytes(b, report)
+	m := &otherlodepb.ProbeManifest{}
+	if err := proto.Unmarshal(b, m); err != nil {
+		t.Fatal(err)
+	}
+	want := proto.Clone(m)
+	next := &recordingSink{}
+
+	if _, err := NewRedaction(next, allLiterals(), nil).AcceptManifest(context.Background(), m); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := next.manifests[0]
+	if got.GetResource().GetFieldsStripped() {
+		t.Fatal("fields_stripped set on a manifest whose fields are all known")
+	}
+	if got.GetSbom().GetLocation() == "" || len(got.GetSbom().GetDependencies()) != 1 {
+		t.Fatalf("test setup: the SBOM fields did not decode: %v", got.GetSbom())
+	}
+	if !proto.Equal(got.GetSbom(), want.(*otherlodepb.ProbeManifest).GetSbom()) || !proto.Equal(got.GetDependencies()[0], want.(*otherlodepb.ProbeManifest).GetDependencies()[0]) {
+		t.Errorf("redaction changed the SBOM fields: got %v, want %v", got, want)
+	}
+}

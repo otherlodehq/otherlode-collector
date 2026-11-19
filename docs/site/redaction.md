@@ -21,7 +21,7 @@ The collector blanks a part when its kind is neither code nor placeholder and th
 
 The class listing holds class names and the include and exclude rules. The collector keeps both as they arrive, as it keeps class names everywhere else.
 
-Class, method, parameter and file names, line numbers, route templates and library paths pass through as they arrive. A condition's code parts stay readable, so a blanked condition still shows its shape.
+Class, method, parameter and file names, line numbers, route templates and library paths pass through as they arrive. So does the application's SBOM: each component's group, name and version, where the agent found the SBOM, and why it could not read one. A condition's code parts stay readable, so a blanked condition still shows its shape.
 
 ## Choose what to blank
 
