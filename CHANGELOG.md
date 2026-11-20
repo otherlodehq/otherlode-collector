@@ -9,6 +9,8 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-20
+
 ### Added
 
 - **The application's SBOM.** The collector knows the SBOM report that the agent sends with a manifest from its next release on: where the agent found the SBOM, its components with their scope, its dependency edges, and each dependency's match with a component. Redaction keeps these fields, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `sbom` and `sbom_components` when the manifest carries a report. Upgrade the collector before the agent that sends them.
@@ -32,5 +34,6 @@ The first release of the Otherlode collector, an optional service that receives 
 - **Configuration** through `OTHERLODE_COLLECTOR_*` environment variables. A value it can't use stops startup with an error that names the variable.
 - **The `ingest` Go package**, with the collector's own `ingest.Handler` and the `ingest.Sink` interface your backend implements.
 
-[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/otherlodehq/otherlode-collector/releases/tag/v0.1.0
