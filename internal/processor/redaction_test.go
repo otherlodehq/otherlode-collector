@@ -1044,7 +1044,7 @@ func TestRedaction_NothingToProbeFields_PassIntactAndAreNotFlagged(t *testing.T)
 	if next.manifests[0].GetResource().GetFieldsStripped() || next.baselines[0].GetResource().GetFieldsStripped() {
 		t.Fatal("fields_stripped set on a payload whose fields are all known")
 	}
-	if len(next.manifests[0].GetNothingToProbeClasses()) != 1 || !next.baselines[0].GetUnprobedReferencesRecorded() || len(next.baselines[0].GetUnprobedClasses()[0].GetReferencedClasses()) != 1 {
+	if len(next.manifests[0].GetNothingToProbeClasses()) != 1 || !next.baselines[0].GetUnprobedReferencesRecorded() || len(next.baselines[0].GetUnprobedClasses()) != 1 || len(next.baselines[0].GetUnprobedClasses()[0].GetReferencedClasses()) != 1 {
 		t.Fatalf("test setup: the nothing-to-probe fields did not decode: %v and %v", next.manifests[0], next.baselines[0])
 	}
 	if !proto.Equal(next.manifests[0], wantManifest) || !proto.Equal(next.baselines[0], wantBaseline) {

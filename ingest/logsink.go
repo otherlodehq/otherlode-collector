@@ -99,6 +99,7 @@ func (s *LogSink) AcceptStaticBaseline(_ context.Context, baseline *otherlodepb.
 		"declared_referenced_classes", declaredReferencedClassCount(baseline.GetDeclaredClasses()),
 		"unreadable_classes", len(baseline.GetUnreadableClasses()),
 		"unprobed_classes", len(baseline.GetUnprobedClasses()),
+		"unprobed_references_recorded", baseline.GetUnprobedReferencesRecorded(),
 	)
 	return nil, nil
 }

@@ -173,7 +173,7 @@ The `msg` is `received delta batch`, `received probe manifest`, `received static
 |---|---|
 | `received delta batch` | `deltas`, `endpoint_deltas`, `dependency_deltas`, and `counts_pending_since` when it is not 0 |
 | `received probe manifest` | `probes`, `call_edges`, `class_locations`, `skipped_classes`, `failed_classes`, `endpoints`, `disabled_endpoint_modules`, `dependencies`, `referenced_classes`, `class_references`, `external_classes`, `references_recorded`, `dependencies_listed`, `framework_markers`, `nothing_to_probe_classes`, `counts_pending_since` when it is not 0, and `sbom` and `sbom_components` when the manifest carries an SBOM report |
-| `received static baseline` | `scanned_at`, `chunk`, `chunk_count`, `declared_classes`, `declared_call_edges`, `declared_referenced_classes`, `unreadable_classes`, `unprobed_classes` |
+| `received static baseline` | `scanned_at`, `chunk`, `chunk_count`, `declared_classes`, `declared_call_edges`, `declared_referenced_classes`, `unreadable_classes`, `unprobed_classes`, `unprobed_references_recorded` |
 | `received class listing` | `listed_at`, `chunk`, `chunk_count`, `class_names` |
 
 The collector applies environment and namespace stamps, blanking and re-keying before it writes the line, so the line shows the stamped values.

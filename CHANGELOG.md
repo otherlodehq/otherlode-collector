@@ -14,7 +14,7 @@ ends the section that the script and the workflow read.
 ### Added
 
 - **The application's SBOM.** The collector knows the SBOM report that the agent sends with a manifest from its next release on: where the agent found the SBOM, its components with their scope, its dependency edges, and each dependency's match with a component. Redaction keeps these fields, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `sbom` and `sbom_components` when the manifest carries a report. Upgrade the collector before the agent that sends them.
-- **Classes with nothing to probe.** The collector knows the classes with nothing to probe that the agent reports with a manifest from its next release on, and the references that the static baseline gives its unprobed classes. Redaction keeps them, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `nothing_to_probe_classes`.
+- **Classes with nothing to probe.** The collector knows the classes with nothing to probe that the agent reports with a manifest from its next release on, and the references that the static baseline gives its unprobed classes. Redaction keeps them, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `nothing_to_probe_classes`, and the `received static baseline` line gains `unprobed_references_recorded`. Upgrade the collector before the agent that sends them.
 
 ### Fixed
 

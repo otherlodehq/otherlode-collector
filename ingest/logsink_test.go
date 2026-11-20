@@ -269,3 +269,24 @@ func TestLogSink_LogsTheNothingToProbeClassCount(t *testing.T) {
 		t.Errorf("log line %s has nothing_to_probe_classes %v, want 2", buf.String(), record["nothing_to_probe_classes"])
 	}
 }
+
+func TestLogSink_LogsWhetherABaselineRecordedUnprobedReferences(t *testing.T) {
+	var buf bytes.Buffer
+	sink := ingest.NewLogSink(slog.New(slog.NewJSONHandler(&buf, nil)))
+	baseline := &otherlodepb.StaticBaseline{
+		Resource:                   &otherlodepb.ResourceAttributes{ServiceName: "svc", ServiceInstanceId: "i1", RunId: "run-1"},
+		UnprobedReferencesRecorded: true,
+	}
+
+	if _, err := sink.AcceptStaticBaseline(context.Background(), baseline); err != nil {
+		t.Fatalf("accept baseline: %v", err)
+	}
+
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &record); err != nil {
+		t.Fatalf("decode log line %s: %v", buf.String(), err)
+	}
+	if record["unprobed_references_recorded"] != true {
+		t.Errorf("log line %s has unprobed_references_recorded %v, want true", buf.String(), record["unprobed_references_recorded"])
+	}
+}
