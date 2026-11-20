@@ -248,3 +248,24 @@ func TestLogSink_LogsNoSbomAttributesWithoutAReport(t *testing.T) {
 		}
 	}
 }
+
+func TestLogSink_LogsTheNothingToProbeClassCount(t *testing.T) {
+	var buf bytes.Buffer
+	sink := ingest.NewLogSink(slog.New(slog.NewJSONHandler(&buf, nil)))
+	manifest := &otherlodepb.ProbeManifest{
+		Resource:              &otherlodepb.ResourceAttributes{ServiceName: "svc", ServiceInstanceId: "i1", RunId: "run-1"},
+		NothingToProbeClasses: []*otherlodepb.NothingToProbeClass{{ClassName: "a.A"}, {ClassName: "a.B"}},
+	}
+
+	if _, err := sink.AcceptManifest(context.Background(), manifest); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &record); err != nil {
+		t.Fatalf("decode log line %s: %v", buf.String(), err)
+	}
+	if record["nothing_to_probe_classes"] != float64(2) {
+		t.Errorf("log line %s has nothing_to_probe_classes %v, want 2", buf.String(), record["nothing_to_probe_classes"])
+	}
+}

@@ -68,6 +68,7 @@ func (s *LogSink) AcceptManifest(_ context.Context, manifest *otherlodepb.ProbeM
 		"references_recorded", manifest.GetReferencesRecorded(),
 		"dependencies_listed", manifest.GetDependenciesListed(),
 		"framework_markers", len(manifest.GetFrameworkMarkers()),
+		"nothing_to_probe_classes", len(manifest.GetNothingToProbeClasses()),
 	}
 	if since := manifest.GetCountsPendingSince(); since != 0 {
 		attrs = append(attrs, "counts_pending_since", since)

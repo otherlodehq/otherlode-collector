@@ -995,3 +995,59 @@ func TestRedaction_SbomFields_PassIntactAndAreNotFlagged(t *testing.T) {
 		t.Errorf("redaction changed the SBOM fields: got %v, want %v", got, want)
 	}
 }
+
+func TestRedaction_NothingToProbeFields_PassIntactAndAreNotFlagged(t *testing.T) {
+	entry := protowire.AppendTag(nil, 1, protowire.BytesType)
+	entry = protowire.AppendString(entry, "com.example.OwnerRepository")
+	entry = protowire.AppendTag(entry, 2, protowire.BytesType)
+	entry = protowire.AppendString(entry, "org.springframework.data.jpa.repository.JpaRepository")
+	mb, err := proto.Marshal(manifestWith())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mb = protowire.AppendTag(mb, 26, protowire.BytesType)
+	mb = protowire.AppendBytes(mb, entry)
+	m := &otherlodepb.ProbeManifest{}
+	if err := proto.Unmarshal(mb, m); err != nil {
+		t.Fatal(err)
+	}
+
+	unprobed := protowire.AppendTag(nil, 1, protowire.BytesType)
+	unprobed = protowire.AppendString(unprobed, "com.example.Marker")
+	unprobed = protowire.AppendTag(unprobed, 2, protowire.BytesType)
+	unprobed = protowire.AppendString(unprobed, "no concrete methods to probe")
+	unprobed = protowire.AppendTag(unprobed, 3, protowire.BytesType)
+	unprobed = protowire.AppendString(unprobed, "org.example.lib.Base")
+	bb, err := proto.Marshal(baselineWith())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bb = protowire.AppendTag(bb, 6, protowire.BytesType)
+	bb = protowire.AppendBytes(bb, unprobed)
+	bb = protowire.AppendTag(bb, 11, protowire.VarintType)
+	bb = protowire.AppendVarint(bb, 1)
+	b := &otherlodepb.StaticBaseline{}
+	if err := proto.Unmarshal(bb, b); err != nil {
+		t.Fatal(err)
+	}
+	wantManifest, wantBaseline := proto.Clone(m), proto.Clone(b)
+	next := &recordingSink{}
+	r := NewRedaction(next, allLiterals(), nil)
+
+	if _, err := r.AcceptManifest(context.Background(), m); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := r.AcceptStaticBaseline(context.Background(), b); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if next.manifests[0].GetResource().GetFieldsStripped() || next.baselines[0].GetResource().GetFieldsStripped() {
+		t.Fatal("fields_stripped set on a payload whose fields are all known")
+	}
+	if len(next.manifests[0].GetNothingToProbeClasses()) != 1 || !next.baselines[0].GetUnprobedReferencesRecorded() || len(next.baselines[0].GetUnprobedClasses()[0].GetReferencedClasses()) != 1 {
+		t.Fatalf("test setup: the nothing-to-probe fields did not decode: %v and %v", next.manifests[0], next.baselines[0])
+	}
+	if !proto.Equal(next.manifests[0], wantManifest) || !proto.Equal(next.baselines[0], wantBaseline) {
+		t.Errorf("redaction changed the nothing-to-probe fields: got %v and %v", next.manifests[0], next.baselines[0])
+	}
+}
