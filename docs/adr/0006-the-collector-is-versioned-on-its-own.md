@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by ADR 0011
 ---
 
 # The collector is versioned on its own and released from its tag

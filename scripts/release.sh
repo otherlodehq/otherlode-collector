@@ -4,12 +4,14 @@
 #   scripts/release.sh X.Y.Z [--dry-run]
 #
 # Every check runs before any change. The script then commits `const version = "X.Y.Z"`, tags
-# `vX.Y.Z`, commits the next SNAPSHOT and pushes the branch and the tag in one atomic push; the tag
-# starts the release workflow. `--dry-run` stops after the checks. Needs git and go.
+# `vX.Y.Z`, commits the next SNAPSHOT and pushes the branch and the tag to origin in one atomic push;
+# the tag starts the release workflow. It then pushes the same two refs to the `gitlab` remote, which
+# starts the GitLab pipeline. `--dry-run` stops after the checks. Needs git and go.
 set -euo pipefail
 
 VERSION_FILE='cmd/otherlode-collector/version.go'
 COLLECTOR_REPO='otherlodehq/otherlode-collector'
+GITLAB_REPO='otherlodehq/otherlode-collector'
 
 die() {
   echo "release.sh: $*" >&2
@@ -50,6 +52,13 @@ main() {
   [ "$(git rev-parse master)" = "$(git rev-parse origin/master)" ] || die "local master differs from origin/master: pull or push first"
   if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then die "tag $tag already exists locally"; fi
   if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then die "tag $tag already exists on origin"; fi
+  git remote get-url gitlab >/dev/null 2>&1 || die "no git remote named gitlab"
+  local gitlab_tag
+  gitlab_tag=$(git ls-remote --tags gitlab "refs/tags/$tag") || die "cannot reach the gitlab remote"
+  [ -z "$gitlab_tag" ] || die "tag $tag already exists on gitlab"
+  git fetch --quiet gitlab master || die "cannot fetch master from the gitlab remote"
+  git merge-base --is-ancestor gitlab/master master ||
+    die "gitlab's master has commits that local master lacks: reconcile the mirror first"
   local declared last
   declared=$(sed -n 's/^const version = "\(.*\)"$/\1/p' "$VERSION_FILE")
   [ "$declared" = "$version-SNAPSHOT" ] ||
@@ -73,6 +82,7 @@ Dry run: no file, commit or tag changed (the fetch updated remote-tracking refs)
   - tag $tag ("otherlode-collector $version") on that commit
   - commit version "$next" as "Begin ${next%-SNAPSHOT}"
   - git push --atomic origin master $tag
+  - git push --atomic gitlab master $tag
 EOT
     return 0
   fi
@@ -84,10 +94,12 @@ EOT
   git commit --quiet -m "Begin ${next%-SNAPSHOT}"
   if ! git push --atomic origin master "$tag"; then
     if [ -n "$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null)" ]; then
-      die "the push reported a failure but $tag is on origin, so it went through: check the release workflow, and do not reset"
+      die "the push reported a failure but $tag is on origin, so it went through: check the release workflow, then run git push --atomic gitlab master $tag, and do not reset"
     fi
     die "the push failed and $tag is not on origin. To undo locally: git tag -d $tag && git reset --hard origin/master"
   fi
+  git push --atomic gitlab master "$tag" ||
+    die "$tag is on origin and the GitHub release is under way, but the push to GitLab failed. Retry: git push --atomic gitlab master $tag (if it is rejected as non-fast-forward, reconcile gitlab's master first). Do not reset"
 
   cat <<EOT
 
@@ -96,6 +108,9 @@ Pushed $tag. The release workflow runs at:
 The image is pushed to ghcr.io/otherlodehq/otherlode-collector. A package GitHub creates on the first push
 may start private, while the GitHub release is published at once: check the package's visibility under the
 organisation's packages before announcing the release.
+The GitLab pipeline runs at:
+  https://gitlab.com/$GITLAB_REPO/-/pipelines
+Its image is pushed to registry.gitlab.com/otherlodehq/otherlode-collector.
 EOT
 }
 

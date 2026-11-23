@@ -1,0 +1,132 @@
+# A v*.*.* tag on the GitLab mirror starts a release pipeline. It refuses a tag that does not match the
+# declared version, runs the whole suite, pushes a multi-arch image to the project's registry and signs
+# it with cosign, keyless, using GitLab's ID token. A rehearsal-* tag runs the same jobs without the
+# guard and pushes only to the rehearsal repository.
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/
+    - if: $CI_COMMIT_TAG =~ /^rehearsal-/
+      variables:
+        REHEARSAL: "true"
+
+guard:
+  stage: build
+  image: golang:1.26.11-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0
+  rules:
+    - if: $REHEARSAL == "true"
+      when: never
+    - when: on_success
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - |
+      bash -euo pipefail <<'BASH'
+      version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' cmd/otherlode-collector/version.go)
+      if [ "$CI_COMMIT_TAG" != "v$version" ]; then
+        echo "tag $CI_COMMIT_TAG does not equal v$version from cmd/otherlode-collector/version.go"; exit 1
+      fi
+      case "$version" in
+        *-SNAPSHOT) echo "version $version is a SNAPSHOT"; exit 1 ;;
+      esac
+      if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+        echo "version $version is not X.Y.Z"; exit 1
+      fi
+      git fetch --no-tags origin master:refs/remotes/origin/master
+      if ! git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/master; then
+        echo "the tagged commit $CI_COMMIT_SHA is not on origin/master"; exit 1
+      fi
+      section=$(scripts/changelog-section.sh "$version")
+      if ! [[ "$section" =~ [^[:space:]] ]]; then
+        echo "CHANGELOG.md has no non-empty '## [$version]' section"; exit 1
+      fi
+      echo "VERSION=$version" > guard.env
+      BASH
+  artifacts:
+    reports:
+      dotenv: guard.env
+
+test:
+  stage: build
+  image: golang:1.26.11-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0
+  script:
+    - |
+      unformatted=$(gofmt -l .)
+      if [ -n "$unformatted" ]; then
+        echo "gofmt needed on:"; echo "$unformatted"; exit 1
+      fi
+    - go build ./...
+    - go vet ./...
+    - go test -race ./...
+    - go run honnef.co/go/tools/cmd/staticcheck@v0.8.1 ./...
+    - go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+publish:
+  stage: deploy
+  image: docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d
+  services:
+    - name: docker:29.10.0-dind@sha256:4bbc7223f81db790097c6dea42fb93e05b8fead4f0431fbe6ccaba6e8473201c
+      alias: docker
+  needs:
+    - job: guard
+      optional: true
+    - test
+  resource_group: release
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  script:
+    - |
+      set -eu
+      wget -q -O /usr/local/bin/cosign https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64
+      echo "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa  /usr/local/bin/cosign" | sha256sum -c -
+      chmod +x /usr/local/bin/cosign
+
+      echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+      docker context create ci
+      docker buildx create --use --driver docker-container --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c ci
+
+      if [ "${REHEARSAL:-}" = "true" ]; then
+        image_repo="$CI_REGISTRY_IMAGE/rehearsal"
+        label_version="$CI_COMMIT_TAG"
+        set -- --tag "$image_repo:$CI_COMMIT_TAG"
+      else
+        image_repo="$CI_REGISTRY_IMAGE"
+        label_version="$VERSION"
+        major=${VERSION%%.*}
+        rest=${VERSION#*.}
+        minor=${rest%%.*}
+        set -- --tag "$image_repo:$VERSION" --tag "$image_repo:$major.$minor" --tag "$image_repo:latest"
+        if [ "$major" != "0" ]; then
+          set -- "$@" --tag "$image_repo:$major"
+        fi
+      fi
+
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --provenance=mode=max --sbom=true \
+        --label "org.opencontainers.image.source=$CI_PROJECT_URL" \
+        --label "org.opencontainers.image.version=$label_version" \
+        --label "org.opencontainers.image.revision=$CI_COMMIT_SHA" \
+        --label "org.opencontainers.image.licenses=Apache-2.0" \
+        "$@" \
+        --push --metadata-file meta.json .
+
+      digest=$(grep -o '"containerimage.digest": *"[^"]*"' meta.json | head -n 1 | sed 's/.*: *"\([^"]*\)"/\1/')
+      if ! printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "the build reported no valid image digest: '$digest'"; exit 1
+      fi
+
+      cosign sign --yes "$image_repo@$digest"
+      cosign verify "$image_repo@$digest" \
+        --certificate-identity "$CI_SERVER_URL/$CI_PROJECT_PATH//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG" \
+        --certificate-oidc-issuer "$CI_SERVER_URL"
+
+      echo "Image: $image_repo@$digest"
+      echo "Verify with:"
+      echo "  cosign verify $image_repo@$digest --certificate-identity '$CI_SERVER_URL/$CI_PROJECT_PATH//.gitlab-ci.yml@refs/tags/$CI_COMMIT_TAG' --certificate-oidc-issuer '$CI_SERVER_URL'"

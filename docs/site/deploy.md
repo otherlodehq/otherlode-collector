@@ -8,7 +8,12 @@ The collector is a single container image that sits between your agents and Othe
 
 ## Run the image
 
-The image is `ghcr.io/otherlodehq/otherlode-collector`. The release workflow builds it for `linux/amd64` and `linux/arm64`. It runs as a non-root user from a distroless base with no shell, and it exposes port 4319.
+Each release is published to two registries, and you can pull from either:
+
+- `ghcr.io/otherlodehq/otherlode-collector` on GitHub
+- `registry.gitlab.com/otherlodehq/otherlode-collector` on GitLab
+
+Each registry's release pipeline builds its own image from the same release tag, so the two have different digests. Both are built for `linux/amd64` and `linux/arm64`. The image runs as a non-root user from a distroless base with no shell, and it exposes port 4319. The examples on this page use the GitHub image.
 
 Make a token for the agents to send, then start the collector with it:
 
@@ -122,21 +127,31 @@ To send what the collector receives on to Otherlode, set `OTHERLODE_COLLECTOR_FO
 
 ## Run the latest release
 
-Run the latest collector. [How the collector works](how-it-works) explains why. The release workflow tags each release image `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version. `latest` follows every release.
+Run the latest collector. [How the collector works](how-it-works) explains why. Both registries tag each release image `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version. `latest` follows every release.
 
 Upgrade the collector before the agents that send to it. A collector with a blanking setting on drops the fields its release does not know, and Otherlode then makes no claim from that run.
 
 ### Check where an image was built
 
-Every release image carries a build provenance attestation from the release workflow. To check that an image came from a release tag, run `gh attestation verify`. Use the `X.Y.Z` tag of the release you run, and its `vX.Y.Z` tag in the identity:
+Every release image is signed by the release pipeline that built it. To check that an image came from a release tag, run the command for its registry. Use the `X.Y.Z` tag of the release you run, and its `vX.Y.Z` tag in the identity.
+
+For the GitHub image, run `gh attestation verify`. It needs the GitHub CLI signed in to any GitHub account (`gh auth login`):
 
 ```bash
-gh attestation verify oci://ghcr.io/otherlodehq/otherlode-collector:0.1.0 \
+gh attestation verify oci://ghcr.io/otherlodehq/otherlode-collector:0.1.1 \
   --repo otherlodehq/otherlode-collector \
-  --cert-identity https://github.com/otherlodehq/otherlode-collector/.github/workflows/release.yml@refs/tags/v0.1.0
+  --cert-identity https://github.com/otherlodehq/otherlode-collector/.github/workflows/release.yml@refs/tags/v0.1.1
 ```
 
-The command fails for an image that another workflow or another ref built. It needs the GitHub CLI signed in to any GitHub account (`gh auth login`).
+For the GitLab image, run `cosign verify`. It needs [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3.0 or later, and no account:
+
+```bash
+cosign verify registry.gitlab.com/otherlodehq/otherlode-collector:0.1.1 \
+  --certificate-identity https://gitlab.com/otherlodehq/otherlode-collector//.gitlab-ci.yml@refs/tags/v0.1.1 \
+  --certificate-oidc-issuer https://gitlab.com
+```
+
+Each command fails for an image that another pipeline or another ref built.
 
 ## Next steps
 
