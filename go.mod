@@ -6,6 +6,6 @@ toolchain go1.26.11
 
 require google.golang.org/protobuf v1.36.12
 
-require buf.build/gen/go/otherlode/otherlode/protocolbuffers/go v1.36.12-20261120010401-5e0e9d339b86.2
+require buf.build/gen/go/otherlode/otherlode/protocolbuffers/go v1.36.12-20261123181314-483924c02927.2
 
 require golang.org/x/time v0.16.0
