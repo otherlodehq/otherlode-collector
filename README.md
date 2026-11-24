@@ -256,7 +256,8 @@ docker run --rm -p 4319:4319 -e OTHERLODE_COLLECTOR_AUTH_TOKEN=s3cret ghcr.io/ot
 
 To build the image from this repository, run `docker build -t otherlode-collector .`.
 Outside a container, `go install go.otherlode.dev/collector/cmd/otherlode-collector@latest`
-installs the binary.
+installs the binary from release 0.1.1 on. Release 0.1.0 installs with
+`go install github.com/otherlodehq/otherlode-collector/cmd/otherlode-collector@v0.1.0`.
 
 The collector is versioned on its own, apart from the agent, and a newer
 collector serves every older agent, so run the latest release
