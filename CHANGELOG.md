@@ -9,7 +9,7 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-11-23
+## [0.1.1] - 2026-11-24
 
 ### Added
 
