@@ -1,12 +1,14 @@
 name: release
 
-# A v*.*.* tag that scripts/release.sh pushed starts this workflow. It refuses a tag that does not
-# match the declared version, runs the whole suite, pushes a multi-arch image to GHCR, then creates
-# the GitHub release. The workflow pins every action to a commit. Every checkout but the
+# A v*.*.* tag that scripts/release.sh pushed starts this workflow, and so does a run by hand on such a
+# tag (Run workflow, Use workflow from: the tag) for a tag pushed while Actions ran nothing. It refuses a
+# ref that is not a vX.Y.Z tag or does not match the declared version, runs the whole suite, pushes a
+# multi-arch image to GHCR, then creates the GitHub release. The workflow pins every action to a commit. Every checkout but the
 # otherlode.dev one in the docs job leaves no git credentials on disk.
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,9 +32,14 @@ jobs:
       - name: Check the tag, the version, the branch and the changelog
         id: check
         env:
+          REF: ${{ github.ref }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          case "$REF" in
+            refs/tags/v*) ;;
+            *) echo "::error::run this on a vX.Y.Z tag, not $REF"; exit 1 ;;
+          esac
           version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' cmd/otherlode-collector/version.go)
           if [ "$TAG" != "v$version" ]; then
             echo "::error::tag $TAG does not equal v$version from cmd/otherlode-collector/version.go"; exit 1

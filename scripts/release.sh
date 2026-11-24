@@ -105,6 +105,7 @@ EOT
 
 Pushed $tag. The release workflow runs at:
   https://github.com/$COLLECTOR_REPO/actions/workflows/release.yml
+If Actions runs nothing on the tag, run that workflow by hand on $tag once it does (Use workflow from: $tag).
 The image is pushed to ghcr.io/otherlodehq/otherlode-collector. A package GitHub creates on the first push
 may start private, while the GitHub release is published at once: check the package's visibility under the
 organisation's packages before announcing the release.

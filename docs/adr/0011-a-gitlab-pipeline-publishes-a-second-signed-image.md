@@ -1,5 +1,5 @@
 ---
-status: accepted, amends ADR 0006
+status: accepted, amends ADR 0006, amended 2026-11-24
 ---
 
 # A GitLab pipeline publishes a second, signed copy of each release image
@@ -34,3 +34,7 @@ A tag that starts with `rehearsal-` runs the same pipeline without the guard. It
 - The pipeline downloads cosign from the Sigstore project's releases and checks it against a pinned SHA-256.
 - The mirror's builds use GitLab's free compute minutes, 400 a month.
 - The docs job that opens a pull request on otherlode.dev runs only on GitHub.
+
+## Amended on 2026-11-24: GitHub builds a tag later by hand
+
+While GitHub's flag on the org stops Actions, a tag push starts no GitHub run. `release.yml` also runs by hand on a `vX.Y.Z` tag and refuses any other ref. The run's workflow ref is the tag, so the attestation names the same identity as a run the tag push started. The deploy page leads with the GitLab image and says the GitHub image of a release can appear later.

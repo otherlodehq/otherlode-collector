@@ -248,10 +248,11 @@ stops the collector at startup, even when a token is set.
 The collector also runs as a container. The same fail-closed rule
 applies, so pass in the token or the explicit opt-out. Each release publishes an image
 for `linux/amd64` and `linux/arm64`, tagged with its version, its
-`major.minor` and `latest`:
+`major.minor` and `latest`, to `registry.gitlab.com/otherlodehq/otherlode-collector`
+and `ghcr.io/otherlodehq/otherlode-collector`:
 
 ```
-docker run --rm -p 4319:4319 -e OTHERLODE_COLLECTOR_AUTH_TOKEN=s3cret ghcr.io/otherlodehq/otherlode-collector:latest
+docker run --rm -p 4319:4319 -e OTHERLODE_COLLECTOR_AUTH_TOKEN=s3cret registry.gitlab.com/otherlodehq/otherlode-collector:latest
 ```
 
 To build the image from this repository, run `docker build -t otherlode-collector .`.

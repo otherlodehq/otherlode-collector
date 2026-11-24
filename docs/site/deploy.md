@@ -10,10 +10,10 @@ The collector is a single container image that sits between your agents and Othe
 
 Each release is published to two registries, and you can pull from either:
 
-- `ghcr.io/otherlodehq/otherlode-collector` on GitHub
 - `registry.gitlab.com/otherlodehq/otherlode-collector` on GitLab
+- `ghcr.io/otherlodehq/otherlode-collector` on GitHub
 
-Each registry's release pipeline builds its own image from the same release tag, so the two have different digests. Both are built for `linux/amd64` and `linux/arm64`. The image runs as a non-root user from a distroless base with no shell, and it exposes port 4319. The examples on this page use the GitHub image.
+Each registry's release pipeline builds its own image from the same release tag, so the two have different digests. The GitHub image of a release can appear later than the GitLab one. Both are built for `linux/amd64` and `linux/arm64`. The image runs as a non-root user from a distroless base with no shell, and it exposes port 4319. The examples on this page use the GitLab image. For the GitHub image, put `ghcr.io/otherlodehq/otherlode-collector` in its place.
 
 Make a token for the agents to send, then start the collector with it:
 
@@ -22,7 +22,7 @@ TOKEN=$(openssl rand -hex 32)
 docker run -d --name otherlode-collector \
 	-p 4319:4319 \
 	-e OTHERLODE_COLLECTOR_AUTH_TOKEN="$TOKEN" \
-	ghcr.io/otherlodehq/otherlode-collector:latest
+	registry.gitlab.com/otherlodehq/otherlode-collector:latest
 ```
 
 Keep the value of `TOKEN`, because you set the same value on every agent. To list more than one token, separate them with commas. [Set and rotate tokens](tokens) covers lists, token files and rotation.
@@ -58,7 +58,7 @@ spec:
     spec:
       containers:
         - name: collector
-          image: ghcr.io/otherlodehq/otherlode-collector:latest
+          image: registry.gitlab.com/otherlodehq/otherlode-collector:latest
           ports:
             - containerPort: 4319
           env:
