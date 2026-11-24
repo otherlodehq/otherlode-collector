@@ -2,8 +2,8 @@
 
 ## Reporting a vulnerability
 
-Report a vulnerability privately through GitHub's private vulnerability
-reporting:
+Report a vulnerability privately by email to support@otherlode.dev, or
+through GitHub's private vulnerability reporting:
 
 https://github.com/otherlodehq/otherlode-collector/security/advisories/new
 
@@ -28,13 +28,13 @@ to authenticate to the backend. These parts are in scope:
 
 Problems in the agent belong in the
 [otherlode-agent](https://github.com/otherlodehq/otherlode-agent)
-repository. Report problems in the hosted Otherlode service through the
-link above.
+repository. Report problems in the hosted Otherlode service by email to
+support@otherlode.dev.
 
 ## Supported versions
 
-Nothing is released yet. Fixes land on `master` and go into the next
-release. Once releases exist, fixes go into the latest release.
+Fixes land on `master` and go into the next release. Only the latest
+release gets fixes.
 
 ## What to expect
 
