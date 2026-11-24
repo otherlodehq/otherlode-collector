@@ -42,8 +42,8 @@ jobs:
             *) echo "::error::run this on a vX.Y.Z tag, not $REF"; exit 1 ;;
           esac
           # A second run would move latest and X.Y to this build before the release job refused it.
-          code=$(curl --silent --output /dev/null --write-out '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          code=$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" || echo 000)
           case "$code" in
             404) ;;
             200) echo "::error::$TAG already has a published GitHub release, so its image is on GHCR"; exit 1 ;;
