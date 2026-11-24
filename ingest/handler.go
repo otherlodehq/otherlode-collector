@@ -21,8 +21,8 @@ import (
 
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 
-	"github.com/otherlodehq/otherlode-collector/internal/ratelog"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/internal/ratelog"
+	"go.otherlode.dev/collector/metrics"
 )
 
 // Sink receives decoded payloads.

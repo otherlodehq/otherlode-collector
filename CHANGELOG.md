@@ -16,6 +16,10 @@ ends the section that the script and the workflow read.
 - **The application's SBOM.** The collector knows the SBOM report that the agent sends with a manifest from its next release on: where the agent found the SBOM, its components with their scope, its dependency edges, and each dependency's match with a component. Redaction keeps these fields, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `sbom` and `sbom_components` when the manifest carries a report. Upgrade the collector before the agent that sends them.
 - **Classes with nothing to probe.** The collector knows the classes with nothing to probe that the agent reports with a manifest from its next release on, and the references that the static baseline gives its unprobed classes. Redaction keeps them, so a run that sends them is not marked as stripped. The `received probe manifest` log line gains `nothing_to_probe_classes`, and the `received static baseline` line gains `unprobed_references_recorded`. Upgrade the collector before the agent that sends them.
 
+### Changed
+
+- **The Go module path is `go.otherlode.dev/collector`.** Code that imports `ingest` or `metrics` imports them from `go.otherlode.dev/collector/ingest` and `go.otherlode.dev/collector/metrics`. Install the binary with `go install go.otherlode.dev/collector/cmd/otherlode-collector@latest`. Version `0.1.0` stays under `github.com/otherlodehq/otherlode-collector`.
+
 ### Fixed
 
 - **A client that disconnects while it waits for a decode slot** is counted as `canceled`, as documented. A disconnect at one moment of the wait was counted as `timeout`.

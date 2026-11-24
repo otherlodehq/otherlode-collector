@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/otherlodehq/otherlode-collector/ingest"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/ingest"
+	"go.otherlode.dev/collector/metrics"
 )
 
 const (

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by ADR 0012
 ---
 
 # The project is called Otherlode

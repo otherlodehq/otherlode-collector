@@ -12,8 +12,8 @@ import (
 
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 
-	"github.com/otherlodehq/otherlode-collector/ingest"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/ingest"
+	"go.otherlode.dev/collector/metrics"
 )
 
 type testClock struct {

@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 const defaultStaleAfter = 10 * time.Minute

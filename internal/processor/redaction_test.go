@@ -15,7 +15,7 @@ import (
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 	"google.golang.org/protobuf/encoding/protowire"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func part(kind otherlodepb.ConditionPartKind, text string) *otherlodepb.ConditionPart {

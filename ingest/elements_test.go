@@ -16,7 +16,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func referenceCount(m protoreflect.Message) int {

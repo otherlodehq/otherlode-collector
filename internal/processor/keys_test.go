@@ -10,7 +10,7 @@ import (
 
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func agentKey(tag, class, method, descriptor, origin, fingerprint string, outcome *string) string {

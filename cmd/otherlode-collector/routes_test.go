@@ -18,12 +18,12 @@ import (
 
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 
-	"github.com/otherlodehq/otherlode-collector/internal/auth"
-	"github.com/otherlodehq/otherlode-collector/internal/forward"
-	"github.com/otherlodehq/otherlode-collector/internal/processor"
-	"github.com/otherlodehq/otherlode-collector/internal/ratelimit"
-	"github.com/otherlodehq/otherlode-collector/internal/tokenfile"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/internal/auth"
+	"go.otherlode.dev/collector/internal/forward"
+	"go.otherlode.dev/collector/internal/processor"
+	"go.otherlode.dev/collector/internal/ratelimit"
+	"go.otherlode.dev/collector/internal/tokenfile"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func deltaRequest(t *testing.T, serverURL string) *http.Request {

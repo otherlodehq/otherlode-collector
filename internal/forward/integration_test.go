@@ -18,7 +18,7 @@ import (
 
 	otherlodepb "buf.build/gen/go/otherlode/otherlode/protocolbuffers/go/otherlode/v1"
 
-	"github.com/otherlodehq/otherlode-collector/ingest"
+	"go.otherlode.dev/collector/ingest"
 )
 
 type captureSink struct {

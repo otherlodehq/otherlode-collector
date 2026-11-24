@@ -17,10 +17,10 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/otherlodehq/otherlode-collector/ingest"
-	"github.com/otherlodehq/otherlode-collector/internal/forward"
-	"github.com/otherlodehq/otherlode-collector/internal/processor"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/ingest"
+	"go.otherlode.dev/collector/internal/forward"
+	"go.otherlode.dev/collector/internal/processor"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func writeTokenFile(t *testing.T, content string) string {

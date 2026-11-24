@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 // ReloadInterval is how often the collector re-reads a token file.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/otherlodehq/otherlode-collector/internal/auth"
+	"go.otherlode.dev/collector/internal/auth"
 )
 
 func TestResolveAddr(t *testing.T) {

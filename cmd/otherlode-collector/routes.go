@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/otherlodehq/otherlode-collector/ingest"
-	"github.com/otherlodehq/otherlode-collector/internal/auth"
-	"github.com/otherlodehq/otherlode-collector/internal/forward"
-	"github.com/otherlodehq/otherlode-collector/internal/processor"
-	"github.com/otherlodehq/otherlode-collector/internal/ratelimit"
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/ingest"
+	"go.otherlode.dev/collector/internal/auth"
+	"go.otherlode.dev/collector/internal/forward"
+	"go.otherlode.dev/collector/internal/processor"
+	"go.otherlode.dev/collector/internal/ratelimit"
+	"go.otherlode.dev/collector/metrics"
 )
 
 var (

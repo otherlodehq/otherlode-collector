@@ -1,4 +1,4 @@
-module github.com/otherlodehq/otherlode-collector
+module go.otherlode.dev/collector
 
 go 1.26.0
 

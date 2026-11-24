@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func writeFile(t *testing.T, path, content string) {

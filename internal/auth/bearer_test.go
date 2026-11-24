@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/otherlodehq/otherlode-collector/metrics"
+	"go.otherlode.dev/collector/metrics"
 )
 
 func newTestHandler() (http.Handler, *bool) {
