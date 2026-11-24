@@ -34,12 +34,17 @@ jobs:
         env:
           REF: ${{ github.ref }}
           TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           case "$REF" in
             refs/tags/v*) ;;
             *) echo "::error::run this on a vX.Y.Z tag, not $REF"; exit 1 ;;
           esac
+          # A second run would move latest and X.Y to this build before the release job refused it.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --silent 2>/dev/null; then
+            echo "::error::$TAG already has a published GitHub release, so its image is on GHCR"; exit 1
+          fi
           version=$(sed -n 's/^const version = "\(.*\)"$/\1/p' cmd/otherlode-collector/version.go)
           if [ "$TAG" != "v$version" ]; then
             echo "::error::tag $TAG does not equal v$version from cmd/otherlode-collector/version.go"; exit 1

@@ -37,4 +37,4 @@ A tag that starts with `rehearsal-` runs the same pipeline without the guard. It
 
 ## Amended on 2026-11-24: GitHub builds a tag later by hand
 
-While GitHub's flag on the org stops Actions, a tag push starts no GitHub run. `release.yml` also runs by hand on a `vX.Y.Z` tag and refuses any other ref. The run's workflow ref is the tag, so the attestation names the same identity as a run the tag push started. The deploy page leads with the GitLab image and says the GitHub image of a release can appear later.
+While GitHub's flag on the org stops Actions, a tag push starts no GitHub run. `release.yml` also runs by hand on a `vX.Y.Z` tag. It refuses any other ref, and a tag that already has a published GitHub release, since a second run would move `latest` and `X.Y` to its build. Tags caught up this way run oldest first, for the same reason. The run's workflow ref is the tag, so the attestation names the same identity as a run the tag push started. The deploy page leads with the GitLab image and says the GitHub image of a release can appear later.
