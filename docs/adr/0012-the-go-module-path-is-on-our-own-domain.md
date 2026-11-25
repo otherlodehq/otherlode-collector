@@ -4,9 +4,9 @@ status: accepted, amends ADR 0004
 
 # The Go module path is on our own domain
 
-Decided on 2026-11-24, after GitHub flagged the `otherlodehq` org as spam and signed-out visitors could no longer see its repositories.
+Decided on 2026-11-24, after GitHub stopped serving the `otherlodehq` repositories to signed-out visitors.
 
-The Go module path is `go.otherlode.dev/collector`. A request for that path, or for any package under it, with `?go-get=1` gets a `go-import` meta tag that names the git repository holding the code. The site repo serves it from a Worker of its own on `go.otherlode.dev`. The tag names the GitLab mirror, `https://gitlab.com/otherlodehq/otherlode-collector.git`, because GitHub does not serve the repository to signed-out clients while the flag stands, and the Go module proxy fetches as a signed-out client.
+The Go module path is `go.otherlode.dev/collector`. A request for that path, or for any package under it, with `?go-get=1` gets a `go-import` meta tag that names the git repository holding the code. The site repo serves it from a Worker of its own on `go.otherlode.dev`. The tag names the GitLab mirror, `https://gitlab.com/otherlodehq/otherlode-collector.git`, because GitHub does not serve the repository to signed-out clients, and the Go module proxy fetches as a signed-out client.
 
 The path names the collector, not an agent or a language, so an agent in another language never changes it. The `go.` subdomain keeps every Go import path apart from the site's pages, so a later Go module takes a path there and no page can claim it.
 
@@ -14,9 +14,9 @@ The path names the collector, not an agent or a language, so an agent in another
 
 ## Considered options
 
-- **Keep `github.com/otherlodehq/otherlode-collector`.** Rejected: the path depends on one host, and while GitHub hides the repository no new version can be fetched under it. The module proxy keeps only the versions it already fetched.
+- **Keep `github.com/otherlodehq/otherlode-collector`.** Rejected: the path depends on one host, and while GitHub does not serve the repository no new version can be fetched under it. The module proxy keeps only the versions it already fetched.
 - **`otherlode.dev/collector`, served by the site's Worker.** Rejected: each Go module would claim a top-level site path, and that path could never become a page.
-- **Point the tag at GitHub.** Rejected while the flag stands, for the reason above. The tag can name another host later without changing the path.
+- **Point the tag at GitHub.** Rejected while GitHub does not serve the repository, for the reason above. The tag can name another host later without changing the path.
 
 ## Consequences
 
