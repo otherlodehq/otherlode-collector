@@ -154,7 +154,7 @@ A rise in `auth_rejected_total` or `rate_limited_total` means a client is sendin
 The collector writes one JSON object per line to standard output. Each line has `time`, `level` and `msg`, plus the fields that belong to the event. It never logs a string literal from your code or a token. Its `info` lines for received payloads name the service and instance and give counts.
 
 ```text
-{"time":"2026-10-10T09:12:44.381Z","level":"INFO","msg":"otherlode-collector listening","addr":":4319","version":"0.1.0"}
+{"time":"2026-10-10T09:12:44.381Z","level":"INFO","msg":"otherlode-collector listening","addr":":4319","version":"0.1.1"}
 ```
 
 Set the level with `OTHERLODE_COLLECTOR_LOG_LEVEL`.
