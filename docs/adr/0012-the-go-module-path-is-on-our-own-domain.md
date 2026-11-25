@@ -6,7 +6,7 @@ status: accepted, amends ADR 0004
 
 Decided on 2026-11-24, after GitHub flagged the `otherlodehq` org as spam and signed-out visitors could no longer see its repositories.
 
-The Go module path is `go.otherlode.dev/collector`. A request for that path, or for any package under it, with `?go-get=1` gets a `go-import` meta tag that names the git repository holding the code. The site repo serves it from a Worker of its own on `go.otherlode.dev` (otherlode.dev ADR 0003). The tag names the GitLab mirror, `https://gitlab.com/otherlodehq/otherlode-collector.git`, because GitHub does not serve the repository to signed-out clients while the flag stands, and the Go module proxy fetches as a signed-out client.
+The Go module path is `go.otherlode.dev/collector`. A request for that path, or for any package under it, with `?go-get=1` gets a `go-import` meta tag that names the git repository holding the code. The site repo serves it from a Worker of its own on `go.otherlode.dev`. The tag names the GitLab mirror, `https://gitlab.com/otherlodehq/otherlode-collector.git`, because GitHub does not serve the repository to signed-out clients while the flag stands, and the Go module proxy fetches as a signed-out client.
 
 The path names the collector, not an agent or a language, so an agent in another language never changes it. The `go.` subdomain keeps every Go import path apart from the site's pages, so a later Go module takes a path there and no page can claim it.
 

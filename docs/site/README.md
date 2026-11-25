@@ -6,7 +6,7 @@ job in `.github/workflows/release.yml` copies this folder into
 `otherlode.dev` at `src/content/docs/collector/<tag>/` and opens a pull
 request there. Each release keeps its own copy, so the site serves every
 release's docs and a changes page that diffs each release against the
-one before it. otherlode.dev ADRs 0001 and 0002 have the reasons.
+one before it.
 
 A change that alters what a customer sees or sets changes its page
 here, in the same commit. Operator and contributor material stays
