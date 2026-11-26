@@ -1,10 +1,10 @@
 # otherlode-collector
 
-The ingest and decode layer for the
-[Otherlode agent](https://github.com/otherlodehq/otherlode-agent)'s
-OTLP-style push export. Otherlode is a Java agent that instruments a
-running JVM to find dead code paths: endpoints, methods, and branches that are
-reachable but never exercised. Each instrumented instance pushes
+The ingest and decode layer for the OTLP-style push export of the
+[Otherlode agent](https://gitlab.com/otherlodehq/otherlode-agent) (also
+[on GitHub](https://github.com/otherlodehq/otherlode-agent)). Otherlode is a
+Java agent that instruments a running JVM to find dead code paths:
+endpoints, methods, and branches that are reachable but never exercised. Each instrumented instance pushes
 periodic batches (hit counts, probe metadata) to a collector over HTTP.
 This repo is that collector. It decodes the wire payloads and hands them off
 for storage. It doesn't store anything itself.
@@ -65,7 +65,8 @@ instance restarted under a pinned instance ID still names a different run.
 All four are protobuf over plain HTTP, not gRPC. The agent sends one batch per
 flush interval per instance, so gRPC's multiplexing advantage doesn't apply,
 and plain HTTP avoids shading grpc-java and Netty into every instrumented JVM.
-See the agent's [ADR 0009](https://github.com/otherlodehq/otherlode-agent/blob/master/docs/adr/0009-http-protobuf-not-grpc.md)
+See the agent's [ADR 0009](https://gitlab.com/otherlodehq/otherlode-agent/-/blob/master/docs/adr/0009-http-protobuf-not-grpc.md)
+([GitHub](https://github.com/otherlodehq/otherlode-agent/blob/master/docs/adr/0009-http-protobuf-not-grpc.md))
 for the full reasoning. The agent repo holds the schema and publishes it
 to the Buf Schema Registry as
 [`buf.build/otherlode/otherlode`](https://buf.build/otherlode/otherlode).
