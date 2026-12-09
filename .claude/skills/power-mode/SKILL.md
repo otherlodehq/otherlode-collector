@@ -77,9 +77,11 @@ Each one comes from something Luke asked for or corrected more than once.
   than quoting it from memory. Run the real thing: the demo, the stack, the
   downloaded release, the screenshot.
 - **Write it where the next session finds it.** Decisions go in ADRs, terms
-  in `CONTEXT.md`, open work in `STATUS.md`. STATUS holds only open work,
-  since ADRs and git record what is done. Nothing that matters stays only
-  in chat.
+  in `CONTEXT.md`, open work in STATUS, the status file the repo's
+  `CLAUDE.md` names. The agent and collector repos are public, so theirs
+  live in `otherlode-server`; never add one to a public repo. STATUS holds
+  only open work, since ADRs and git record what is done. Nothing that
+  matters stays only in chat.
 
 ## Autonomy
 

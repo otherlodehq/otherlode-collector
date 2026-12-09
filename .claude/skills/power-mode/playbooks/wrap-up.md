@@ -5,7 +5,7 @@ asks them.**
 
 1. Every commit is pushed. Show a table per repo: origin's default branch
    hash, any branch left, anything local only.
-2. STATUS is up to date in each repo the work touched. New follow-ups,
+2. STATUS is up to date for each repo the work touched. New follow-ups,
    offered work he has not taken, and parked items are in it. Closed items
    are gone.
 3. Docs follow behaviour. Name the `docs/site` pages you changed, or say

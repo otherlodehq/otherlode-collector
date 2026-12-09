@@ -7,7 +7,9 @@ them to a sink. Read the code for how something works; this file holds rules.
 
 - `docs/adr/`: why each decision was made. Read the ADR before changing what
   it decided.
-- `STATUS.md`: what is in flight, parked or known to be wrong.
+- `STATUS.md` in `otherlode-server`, which is private: what is in flight,
+  parked or known to be wrong. This repo is public, so open work and plans
+  go there, never here.
 - `docs/site/`: the customer docs, published at otherlode.dev/docs.
   `docs/site/README.md` has the page format.
 
@@ -32,7 +34,7 @@ A change that breaks one of these needs an ADR first.
   master.** A reviewer that did not write the change reads the diff and
   the code it touches, without the author's reasoning, and looks for
   bugs. Fix or answer each blocking finding before the change lands. A
-  change to docs, `STATUS.md`, an ADR or a copy guide alone needs none,
+  change to docs, the status file, an ADR or a copy guide alone needs none,
   and nor does a code edit with no behaviour in it, such as a typo or a
   rename inside one file.
 - **A skill's process for building code applies too.** When a loaded
