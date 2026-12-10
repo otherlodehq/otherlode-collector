@@ -825,6 +825,80 @@ func TestRedaction_On_ManifestConfirmedKept(t *testing.T) {
 	}
 }
 
+func TestRedaction_On_PlatformAndGoKindKept(t *testing.T) {
+	roundTrip := func(t *testing.T, m proto.Message) proto.Message {
+		t.Helper()
+		wire, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		into := m.ProtoReflect().New().Interface()
+		if err := proto.Unmarshal(wire, into); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return into
+	}
+	for _, platform := range []otherlodepb.Platform{otherlodepb.Platform_GO, otherlodepb.Platform(7)} {
+		t.Run(platform.String(), func(t *testing.T) {
+			next := &recordingSink{}
+			r := NewRedaction(next, allLiterals(), nil)
+			ctx := context.Background()
+			resource := func() *otherlodepb.ResourceAttributes {
+				res := resourceFor("run-1")
+				res.Platform = platform
+				return res
+			}
+			manifest := &otherlodepb.ProbeManifest{
+				Resource: resource(),
+				ClassLocations: []*otherlodepb.ClassLocation{
+					{ClassId: 1, GoKind: otherlodepb.GoKind_GO_TYPE},
+					{ClassId: 2, GoKind: otherlodepb.GoKind_GO_FILE},
+					{ClassId: 3, GoKind: otherlodepb.GoKind(7)},
+				},
+			}
+			baseline := baselineWith()
+			baseline.Resource = resource()
+			listing := listingWith("com.example.A")
+			listing.Resource = resource()
+			batch := &otherlodepb.DeltaBatch{Resource: resource(), Deltas: []*otherlodepb.ProbeDelta{{ClassId: 7, HitsTotal: 3}}}
+
+			if _, err := r.AcceptManifest(ctx, roundTrip(t, manifest).(*otherlodepb.ProbeManifest)); err != nil {
+				t.Fatalf("accept manifest: %v", err)
+			}
+			if _, err := r.AcceptStaticBaseline(ctx, roundTrip(t, baseline).(*otherlodepb.StaticBaseline)); err != nil {
+				t.Fatalf("accept baseline: %v", err)
+			}
+			if _, err := r.AcceptClassListing(ctx, roundTrip(t, listing).(*otherlodepb.ClassListing)); err != nil {
+				t.Fatalf("accept listing: %v", err)
+			}
+			if _, err := r.AcceptDeltaBatch(ctx, roundTrip(t, batch).(*otherlodepb.DeltaBatch)); err != nil {
+				t.Fatalf("accept delta batch: %v", err)
+			}
+
+			for name, got := range map[string]*otherlodepb.ResourceAttributes{
+				"manifest":    next.manifests[0].GetResource(),
+				"baseline":    next.baselines[0].GetResource(),
+				"listing":     next.listings[0].GetResource(),
+				"delta batch": next.deltaBatches[0].GetResource(),
+			} {
+				if got.GetFieldsStripped() {
+					t.Errorf("%s: fields_stripped set on a payload whose fields the bindings know", name)
+				}
+				if got.GetPlatform() != platform {
+					t.Errorf("%s: platform = %v, want %v", name, got.GetPlatform(), platform)
+				}
+			}
+			var kinds []otherlodepb.GoKind
+			for _, l := range next.manifests[0].GetClassLocations() {
+				kinds = append(kinds, l.GetGoKind())
+			}
+			if !slices.Equal(kinds, []otherlodepb.GoKind{otherlodepb.GoKind_GO_TYPE, otherlodepb.GoKind_GO_FILE, otherlodepb.GoKind(7)}) {
+				t.Errorf("go kinds = %v", kinds)
+			}
+		})
+	}
+}
+
 func TestRedaction_On_ClassListingNamesAndRulesKept(t *testing.T) {
 	next := &recordingSink{}
 	r := NewRedaction(next, allLiterals(), nil)

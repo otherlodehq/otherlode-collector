@@ -9,6 +9,10 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+### Added
+
+- **A run's platform and a Go class's kind.** The collector knows the platform that each payload names and the kind of each Go class in a manifest. Redaction keeps them, so a run that sends them is not marked as stripped. Upgrade the collector before the agent that sends them.
+
 ## [0.1.1] - 2026-11-24
 
 ### Added
