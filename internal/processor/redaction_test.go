@@ -1125,3 +1125,43 @@ func TestRedaction_NothingToProbeFields_PassIntactAndAreNotFlagged(t *testing.T)
 		t.Errorf("redaction changed the nothing-to-probe fields: got %v and %v", next.manifests[0], next.baselines[0])
 	}
 }
+
+func TestRedaction_On_LoopBodyAndErrorReturnKept(t *testing.T) {
+	next := &recordingSink{}
+	r := NewRedaction(next, allLiterals(), nil)
+	loop := &otherlodepb.BranchSite{
+		Condition: []*otherlodepb.ConditionPart{code("range items")},
+		Outcomes:  []*otherlodepb.BranchOutcome{{Role: otherlodepb.BranchRole_LOOP_BODY}},
+	}
+	check := &otherlodepb.BranchSite{
+		Condition: []*otherlodepb.ConditionPart{code("err != nil")},
+		Outcomes: []*otherlodepb.BranchOutcome{
+			{Role: otherlodepb.BranchRole_TAKEN, Origin: &otherlodepb.BranchOutcome_Routine{Routine: otherlodepb.RoutineKind_ERROR_RETURN}},
+			{Role: otherlodepb.BranchRole_FALL_THROUGH},
+		},
+	}
+	wire, err := proto.Marshal(manifestWith(loop, check))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var in otherlodepb.ProbeManifest
+	if err := proto.Unmarshal(wire, &in); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	if _, err := r.AcceptManifest(context.Background(), &in); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	got := next.manifests[0]
+	if got.GetResource().GetFieldsStripped() {
+		t.Error("fields_stripped set on a manifest whose fields the bindings know")
+	}
+	sites := got.GetProbes()[0].GetBranchSites()
+	if role := sites[0].GetOutcomes()[0].GetRole(); role != otherlodepb.BranchRole_LOOP_BODY {
+		t.Errorf("loop role = %v, want LOOP_BODY", role)
+	}
+	if routine := sites[1].GetOutcomes()[0].GetRoutine(); routine != otherlodepb.RoutineKind_ERROR_RETURN {
+		t.Errorf("routine = %v, want ERROR_RETURN", routine)
+	}
+}
