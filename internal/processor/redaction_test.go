@@ -899,6 +899,48 @@ func TestRedaction_On_PlatformAndGoKindKept(t *testing.T) {
 	}
 }
 
+func TestRedaction_On_GoPackagesKept(t *testing.T) {
+	next := &recordingSink{}
+	r := NewRedaction(next, allLiterals(), nil)
+	packages := []*otherlodepb.GoPackage{
+		{ImportPath: "example.com/app", Name: "app"},
+		{ImportPath: "gopkg.in/yaml.v3", Name: "yaml"},
+		{ImportPath: "math/rand/v2", Name: "rand"},
+	}
+	wire, err := proto.Marshal(&otherlodepb.ProbeManifest{
+		Resource:       resourceFor("run-1"),
+		ClassLocations: []*otherlodepb.ClassLocation{{ClassId: 1, GoKind: otherlodepb.GoKind_GO_TYPE, GoPackages: packages}},
+	})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var in otherlodepb.ProbeManifest
+	if err := proto.Unmarshal(wire, &in); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	if _, err := r.AcceptManifest(context.Background(), &in); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	got := next.manifests[0]
+	if got.GetResource().GetFieldsStripped() {
+		t.Error("fields_stripped set on a manifest whose fields the bindings know")
+	}
+	if n := len(got.GetClassLocations()); n != 1 {
+		t.Fatalf("class locations = %d, want 1", n)
+	}
+	gotPackages := got.GetClassLocations()[0].GetGoPackages()
+	if len(gotPackages) != len(packages) {
+		t.Fatalf("go packages = %d, want %d", len(gotPackages), len(packages))
+	}
+	for i, p := range gotPackages {
+		if !proto.Equal(p, packages[i]) {
+			t.Errorf("go package %d = %v, want %v", i, p, packages[i])
+		}
+	}
+}
+
 func TestRedaction_On_ClassListingNamesAndRulesKept(t *testing.T) {
 	next := &recordingSink{}
 	r := NewRedaction(next, allLiterals(), nil)
