@@ -1165,3 +1165,44 @@ func TestRedaction_On_LoopBodyAndErrorReturnKept(t *testing.T) {
 		t.Errorf("routine = %v, want ERROR_RETURN", routine)
 	}
 }
+
+func TestRedaction_On_GoGeneratedFileMarkKept(t *testing.T) {
+	next := &recordingSink{}
+	r := NewRedaction(next, allLiterals(), nil)
+	mark := func() *otherlodepb.ProbeLocation_GeneratedBy {
+		return &otherlodepb.ProbeLocation_GeneratedBy{GeneratedBy: otherlodepb.GeneratedBy_GO_GENERATED_FILE}
+	}
+	method := &otherlodepb.ProbeLocation{ClassName: "example.com/app", MethodName: "Marshal", Kind: otherlodepb.ProbeKind_METHOD, Origin: mark()}
+	branch := &otherlodepb.ProbeLocation{
+		ClassName:   "example.com/app",
+		MethodName:  "Marshal",
+		Kind:        otherlodepb.ProbeKind_BRANCH,
+		Origin:      mark(),
+		BranchSites: []*otherlodepb.BranchSite{{Condition: []*otherlodepb.ConditionPart{code("err != nil")}}},
+	}
+	wire, err := proto.Marshal(&otherlodepb.ProbeManifest{Resource: resourceFor("run-1"), Probes: []*otherlodepb.ProbeLocation{method, branch}})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var in otherlodepb.ProbeManifest
+	if err := proto.Unmarshal(wire, &in); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	if _, err := r.AcceptManifest(context.Background(), &in); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	got := next.manifests[0]
+	if got.GetResource().GetFieldsStripped() {
+		t.Error("fields_stripped set on a manifest whose fields the bindings know")
+	}
+	if n := len(got.GetProbes()); n != 2 {
+		t.Fatalf("probes = %d, want 2", n)
+	}
+	for i, p := range got.GetProbes() {
+		if mark := p.GetGeneratedBy(); mark != otherlodepb.GeneratedBy_GO_GENERATED_FILE {
+			t.Errorf("probe %d generated_by = %v, want GO_GENERATED_FILE", i, mark)
+		}
+	}
+}
