@@ -1248,3 +1248,69 @@ func TestRedaction_On_GoGeneratedFileMarkKept(t *testing.T) {
 		}
 	}
 }
+
+func TestRedaction_On_GoModuleDependencyKept(t *testing.T) {
+	next := &recordingSink{}
+	r := NewRedaction(next, allLiterals(), nil)
+	dependency := &otherlodepb.DependencyLocation{
+		DependencyId:    1,
+		Identities:      []*otherlodepb.DependencyIdentity{{ArtifactId: "github.com/google/uuid", Version: "v1.6.0"}},
+		IdentitySource:  otherlodepb.DependencyIdentitySource_GO_MODULE,
+		Location:        "github.com/google/uuid@v1.6.0",
+		DiscoverySource: otherlodepb.DependencyDiscoverySource_BUILD_INFO,
+	}
+	method := &otherlodepb.ProbeLocation{
+		ClassName:         "example.com/app",
+		MethodName:        "NewID",
+		Kind:              otherlodepb.ProbeKind_METHOD,
+		ReferencedClasses: []string{"github.com/google/uuid"},
+	}
+	external := &otherlodepb.ExternalClass{ClassName: "github.com/google/uuid", DependencyId: proto.Int32(1)}
+	wire, err := proto.Marshal(&otherlodepb.ProbeManifest{
+		Resource:        resourceFor("run-1"),
+		Probes:          []*otherlodepb.ProbeLocation{method},
+		Dependencies:    []*otherlodepb.DependencyLocation{dependency},
+		ExternalClasses: []*otherlodepb.ExternalClass{external},
+	})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var in otherlodepb.ProbeManifest
+	if err := proto.Unmarshal(wire, &in); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	if _, err := r.AcceptManifest(context.Background(), &in); err != nil {
+		t.Fatalf("accept manifest: %v", err)
+	}
+
+	got := next.manifests[0]
+	if got.GetResource().GetFieldsStripped() {
+		t.Error("fields_stripped set on a manifest whose fields the bindings know")
+	}
+	if n := len(got.GetDependencies()); n != 1 {
+		t.Fatalf("dependencies = %d, want 1", n)
+	}
+	d := got.GetDependencies()[0]
+	if d.GetIdentitySource() != otherlodepb.DependencyIdentitySource_GO_MODULE {
+		t.Errorf("identity_source = %v, want GO_MODULE", d.GetIdentitySource())
+	}
+	if d.GetDiscoverySource() != otherlodepb.DependencyDiscoverySource_BUILD_INFO {
+		t.Errorf("discovery_source = %v, want BUILD_INFO", d.GetDiscoverySource())
+	}
+	if !proto.Equal(d, dependency) {
+		t.Errorf("dependency = %v, want %v", d, dependency)
+	}
+	if n := len(got.GetProbes()); n != 1 {
+		t.Fatalf("probes = %d, want 1", n)
+	}
+	if refs := got.GetProbes()[0].GetReferencedClasses(); len(refs) != 1 || refs[0] != "github.com/google/uuid" {
+		t.Errorf("referenced_classes = %v, want [github.com/google/uuid]", refs)
+	}
+	if n := len(got.GetExternalClasses()); n != 1 {
+		t.Fatalf("external classes = %d, want 1", n)
+	}
+	if !proto.Equal(got.GetExternalClasses()[0], external) {
+		t.Errorf("external class = %v, want %v", got.GetExternalClasses()[0], external)
+	}
+}
