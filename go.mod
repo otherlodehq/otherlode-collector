@@ -2,7 +2,7 @@ module go.otherlode.dev/collector
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require google.golang.org/protobuf v1.36.12
 
