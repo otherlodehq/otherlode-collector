@@ -16,9 +16,8 @@ landing order says what comes next.
 
 ## Who does what
 
-- The main session owns the design, the briefs, the review, the fixes,
-  the commit message and the project's status log. Judgement never moves
-  to a subagent.
+- The main session owns the design, the briefs, the judgement of each
+  finding, the commit message and the project's status log.
 - The implementer, the reviewers and their models follow the review loop
   and the model rule in `.claude/skills/power-mode/SKILL.md`. The implementer hands
   back to the main session; it does not decide. A new reviewer each round,
@@ -143,9 +142,8 @@ wording. Delete every comment that the comment rule in the repo's
 
 ## 4. Fix every finding that holds, regardless of size
 
-The main session implements the fixes itself; it does not send the chunk
-back to the implementer. A test that pins a boundary the chunk left
-unpinned counts as a finding.
+The main session decides who writes the fixes. A test that pins a boundary
+the chunk left unpinned counts as a finding.
 
 Brief the full reviewer with the settled design, the ADRs, the facts
 already verified, and the chunk's uncommitted diff (`git diff HEAD --
@@ -166,9 +164,9 @@ left to fix, not the last fix.
 
 Run the whole build (every module, every test suite) in this session, not
 by trusting the report. Rerun the touched test classes after the review's
-own edits and read their counts. Run the project's formatter over every
-touched file (for this project, the `ktlint` CLI with
-`-F`), feeding it the file list through `xargs`:
+own edits and read their counts. Run the repo's formatter over every
+touched file. In `otherlode-agent` that is the `ktlint` CLI with `-F`,
+fed the file list through `xargs`:
 
     { git diff --name-only --diff-filter=d HEAD
       git ls-files --others --exclude-standard

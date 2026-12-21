@@ -19,7 +19,7 @@ The `agent/`, `collector/` and `server/` folders under `otherlode.dev/src/conten
 
 ## Voice shared by every guide
 
-- **Contractions and joined sentences, by judgement.** Use them where a sentence reads more comfortably, and the full form where it reads stiff or needs emphasis. See `technical-writing` "Vary the rhythm" and `unslop` rule 34.
+- **Contractions, by judgement.** Use them where a sentence reads more comfortably, and the full form where it reads stiff or needs emphasis.
 - **Sentence-case headings.** "What it finds", not "What It Finds".
 - **The codebase's own names.** Use the terms in `CONTEXT.md` and the names the product shows, and call each thing by one name.
 - **British spelling in prose.** "Colour", "initialised" and "licence", as the site and docs spell them. Identifiers keep their own spelling, such as the `never-initialized` route.
@@ -29,4 +29,3 @@ The `agent/`, `collector/` and `server/` folders under `otherlode.dev/src/conten
 1. Read it aloud once. Rewrite any sentence you stumble on.
 2. Check every claim against the code, since a sentence must be true of the shipped product.
 3. Run `unslop` over everything you wrote.
-4. Show customer-facing copy to the owner before you commit. For a rewrite across many pages, show one page first, as the `power-mode` docs-and-copy playbook says.

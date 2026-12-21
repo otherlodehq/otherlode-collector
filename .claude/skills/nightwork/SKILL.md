@@ -13,8 +13,7 @@ is not there to answer questions. So this skill starts only from a design
 that is already settled, and anything that needs the user waits for the
 report instead of blocking the run.
 
-This skill points to three others. None of them can be started through the
-Skill tool, so read each file and follow it:
+This skill points to three others. Read each file and follow it:
 
 - `/grill-me`: `.claude/skills/grilling/SKILL.md`, falling back to
   `~/.claude/skills/grilling/SKILL.md`.

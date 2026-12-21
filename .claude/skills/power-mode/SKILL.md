@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # Power mode
 
-Open a todo list whose first items are the matched playbook's steps, copied
-in verbatim, before any task-specific todos. A step you skip stays in the
-list with `skip: <reason>`. Playbooks live in `playbooks/` beside this file.
+Read the matched playbook in `playbooks/` beside this file before you start.
+Do its steps, and say in the reply when you left one out that Luke would
+expect.
 
 ## Named workflows
 
@@ -87,7 +87,8 @@ Each one comes from something Luke asked for or corrected more than once.
 
 **Just do it.** Commit and push straight to the default branch, but only
 while the project has not released. After its first release, work on a
-branch and ask how Luke wants it landed. Launch the next chunk. Fix every
+branch and ask how Luke wants it landed. Launch the next chunk. Land
+copy of any kind that follows `copy-style`, and list it in the reply. Fix every
 review finding that holds, regardless of size. Keep STATUS, ADRs and `CONTEXT.md`
 current. Run and stop the dev stack. Fix CI. Pick the "(Recommended)"
 option on a reversible call and report it.
@@ -96,10 +97,6 @@ option on a reversible call and report it.
 
 - Any repo another agent is working in. Ask before touching it, then work on
   a branch and merge once its default branch has been quiet for a while.
-- Marketing copy, UI strings and READMEs. Show the copy and wait for an
-  OK. For a large rewrite, show a sample first. A docs change that
-  describes what the code does lands with the code, and the reply lists it
-  so Luke can object.
 - Deleting a branch, a release or anything public.
 - A call that is hard to undo, or a product or preference call no
   experiment can settle. Put it in a grill round. Every other call is
@@ -113,19 +110,18 @@ commands to run.
 
 ## Delegation
 
-- Judgement stays in this session: design, briefs, review, fixes, commit
-  messages, STATUS. A subagent's report is a claim to check.
+- Judgement stays in this session: design, briefs, what each review
+  finding is worth, commit messages, STATUS. A subagent's report is a claim
+  to check.
 - Code goes through the review loop below. Prose does not, unless Luke
   asks for a review.
 - Pick the model by the job:
   - Sonnet (`model: sonnet`) writes to a brief: code, tests and fixes.
-    The fixes for a review's findings stay in this session.
   - Opus (`model: opus`) judges: reviews, research and read-only fan-outs.
   - Haiku (`model: haiku`) only fetches and dumps, such as copying library
     sources or `javap` output, and reports verbatim. It never summarises,
     counts or gives a verdict.
   - A job that one command or a script can do gets no agent.
-  - Never use Fable.
 - Read-only fact-finding fans out to parallel Opus subagents, split by
   disjoint scope (a repo, a line range of STATUS). Each returns a fixed verdict
   format and cites a file, line or commit.
@@ -146,14 +142,13 @@ ADRs, `CONTEXT.md`, `STATUS.md`, `CLAUDE.md` and READMEs. When a change
 has code and prose together, such as a feature and its docs page or its
 UI strings, the prose goes to the code's reviewer in the same diff. This session
 writes prose itself, checks every claim in it against the code and runs
-`unslop` over it. Customer copy still goes to Luke before it's committed.
+`unslop` over it.
 A code edit with no behaviour in it, such as a typo in a string or a
-rename inside one file, skips the loop too. Its todo item reads
-`skip: prose` or `skip: trivial`.
+rename inside one file, skips the loop too.
 
-1. **Sonnet implements.** A Sonnet subagent (`model: sonnet`) writes the
-   change from a written brief that says "do not commit". This session
-   does not write the first version itself.
+1. **Implement.** Write a change yourself when a handful of edits does
+   it. Give a sizeable, self-contained change to a Sonnet subagent
+   (`model: sonnet`), with a written brief that says "do not commit".
 2. **A reviewer reviews the whole change once.** This session is the
    managing agent, usually Opus. It hands the change's diff
    (`git diff HEAD -- <paths>` plus its untracked files) to a fresh
@@ -192,9 +187,9 @@ rename inside one file, skips the loop too. Its todo item reads
    is a design change goes to a grill per the principle above, not to a
    bucket. Reviewers fill the space they are given. When every finding is
    a nit, the change is fine, and the verdict says so.
-4. **This session fixes the batch, then verifies it once.** This session
-   fixes every Fix finding itself, before any second look, not one
-   finding at a time. Then match the check to what the fixes did:
+4. **Fix the batch, then verify it once.** Get every Fix finding fixed
+   before any second look. This session decides who writes the fixes. Then
+   match the check to what the fixes did:
    - Small fixes only: this session re-reads them.
    - A big fix (it changes a rule, touches several files or adds tests of
      its own): a fresh reviewer verifies the batch. Its brief is the facts
@@ -245,7 +240,7 @@ he asks.
 
 - Lead with the outcome and the state: what is on origin's default branch
   in each repo, what is only local, what waits on Luke.
-- Short declarative sentences. No em dashes. Bold lead-ins only where they
+- Plain sentences, each as long as its thought. No em dashes. Bold lead-ins only where they
   start a new fact. Numbers go in tables.
 - Every claim carries its evidence: a commit hash, `file:line` or ADR.
   Label a guess as a guess.
@@ -256,7 +251,6 @@ he asks.
   on with the main task.
 - When you offer work and he has not taken it, keep it in the run log or
   STATUS so "do that one" still resolves later.
-- Count what you ask him to confirm, and check the count.
 - Run `unslop` over the reply as you write it, and over every comment,
   doc, ADR and piece of copy you touched. Replies, comments, ADRs and
   commits follow `unslop`, plus `technical-writing` for ADRs and commits,
@@ -264,10 +258,6 @@ he asks.
   `copy-style` and follows the guide its table names.
 - Write a code comment only when the repo's `CLAUDE.md` comment rule
   allows it. Delete the rest.
-- End the reply to a task with one line naming the playbook you ran and
-  each step you skipped, with the reason. For example: "Playbook: Bug fix.
-  Skipped 3 (not a flake)." A chat answer that ran no playbook needs no
-  line.
 
 ## Playbooks
 

@@ -18,8 +18,8 @@ inspection, and the report must say which ones did.
   hand judgement to a subagent.
 - Fixes go through the review loop in `.claude/skills/power-mode/SKILL.md`, from a
   brief that names the failing test.
-- A fix that is a design change, as power-mode's "Grill every design
-  change" defines it, does not happen inside the review. Grill it with
+- A fix that is a design change, as power-mode's "Grill what is
+  hard to undo" defines it, does not happen inside the review. Grill it with
   `/grill-with-docs` first, or list it under recommendations when the user
   is not there.
 - Helpers take their model from power-mode's model rule. Fetch-and-dump
@@ -38,9 +38,6 @@ build scripts, the wire schema or public contracts, the test scaffolding
 (test names and fixture shapes, not every assertion), and any design notes
 the repo keeps (CLAUDE.md, ADRs, CONTEXT.md). Keep a running candidate list
 as you go: one line per suspicion, with the file and the reason.
-
-Track the work with the task tools: one task per candidate, one for
-coverage, one for the report.
 
 ## 2. Verify each candidate, both ways
 
@@ -113,8 +110,8 @@ cannot fail. Leave larger refactors as recommendations with a reason.
 ## 6. Verification gate before reporting
 
 - The full build (every module, every test suite) passes with the changes.
-- The project's formatter has run over every touched file (for this
-  project that is the `ktlint` CLI, run with `-F`):
+- The repo's formatter has run over every touched file. In
+  `otherlode-agent` that is the `ktlint` CLI, run with `-F`:
 
       { git diff --name-only --diff-filter=d HEAD
         git ls-files --others --exclude-standard
@@ -146,6 +143,6 @@ Lead with the outcome in one line. Then, in this order:
 4. Quality-of-life and comment fixes made.
 5. Recommendations not acted on, with the reason.
 
-Short sentences. No headers in a short report. Numbers in tables, not
+No headers in a short report. Numbers in tables, not
 prose. The report has to stand on its own for a reader who did not watch
 the session.
