@@ -28,5 +28,5 @@ The `agent/`, `collector/` and `server/` folders under `otherlode.dev/src/conten
 
 1. Read it aloud once. Rewrite any sentence you stumble on.
 2. Check every claim against the code, since a sentence must be true of the shipped product.
-3. Run `unslop` over everything you wrote, not only part of it.
+3. Run `unslop` over everything you wrote.
 4. Show customer-facing copy to the owner before you commit. For a rewrite across many pages, show one page first, as the `power-mode` docs-and-copy playbook says.
