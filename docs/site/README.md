@@ -9,8 +9,8 @@ release's docs and a changes page that diffs each release against the
 one before it.
 
 A change that alters what a customer sees or sets changes its page
-here, in the same commit. Operator and contributor material stays
-in the README. Keep a page's file name across releases. A renamed file
+here, in the same commit. Contributor material goes in the
+README. Keep a page's file name across releases. A renamed file
 reads as one page removed and another added, and the release menu cannot
 link the two.
 

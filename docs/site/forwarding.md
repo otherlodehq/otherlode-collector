@@ -78,7 +78,7 @@ The log has at most one line a minute for each payload type and cause. `unlogged
 When Otherlode refuses a payload with a `4xx`, the line is a warning. If Otherlode named an error code, `backend_error` holds it:
 
 ```text
-{"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Unauthorized: backend returned 401 Unauthorized for service \"demo\" instance \"i1\"","status":401,"unlogged_sink_refusals":0,"backend_error":"ingest_key_invalid"}
+{"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Unauthorized: backend returned 401 Unauthorized for service \"demo\" instance \"i1\"","status":401,"unlogged_sink_refusals":0,"backend_error":"unauthorized"}
 ```
 
 Otherlode's troubleshooting page says [what each code means](/docs/server/troubleshooting#the-collector-logs-a-refused-payload).

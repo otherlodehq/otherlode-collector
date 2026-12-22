@@ -1,91 +1,77 @@
 ---
 title: Rate and memory limits
-description: The per-address rate limit, the client IP header, the IPv6 prefix, the 16 MiB body limit, the element limit, the decode cap, the forward limit, the request time budget, and how to bound the collector's worst-case memory.
+description: How many requests a client address can send and how to set that behind a proxy, how large a payload can be, how many the collector handles at once, and how to work out the memory it needs.
 order: 70
 ---
 
-The collector limits how fast one client address can send, how large a request can be, how many requests it decodes at once, and how many it forwards at once. This page lists each limit, what the collector answers when a request hits it, and how to bound memory. For the settings in one table, see [the configuration](configuration).
+The collector limits how fast one client can send, how large a payload can be, and how many payloads it handles at once. The defaults suit most fleets, with one exception: if your agents reach the collector through a proxy, tell it [which header holds the client's address](#behind-a-proxy).
+
+An agent that meets a limit keeps its counts and sends them again at its next flush, so while its process runs, a refused request only delays data.
 
 ## Rate limit
 
-The collector keeps a token bucket for each client address. A request takes one token. The bucket holds `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST` tokens and refills at `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` tokens per second. A new bucket starts full.
+Each client address can send 5 requests per second, with a burst of 20. The limit covers every path under `/v1/otherlode/`, and never `/healthz` or `/metrics`.
 
-| Variable | Default | Accepted values |
+| Variable | Default | Meaning |
 |---|---|---|
-| `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` | `5` | A number of 0 or more. `0` turns the limit off. |
-| `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST` | `20` | An integer of 1 or more when the rate is above 0. |
-| `OTHERLODE_COLLECTOR_RATE_LIMIT_IPV6_PREFIX` | `128` | An integer from 1 to 128. |
-| `OTHERLODE_COLLECTOR_CLIENT_IP_HEADER` | unset | A header name. |
+| `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` | `5` | Requests per second for each address. `0` turns the limit off. |
+| `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST` | `20` | How many requests one address can send at once |
 
-Each of these stops the collector at startup with an error that names the variable: a value that is not a number, a negative or non-finite rate, a burst below 1 while the rate is above 0, or a prefix outside 1 to 128. A burst must parse as an integer, and a prefix must be from 1 to 128, even when the rate is `0`. With the limit off, the collector logs this warning at startup and ignores the other three variables:
+A request over the limit gets a `429` with the body `rate limit exceeded`. `Retry-After` gives the whole seconds until the next request can pass, which is always `1` at the default rate. `otherlode_collector_rate_limited_total` counts these.
+
+The collector applies the limit before it checks the token. So it also slows down a sender with no valid token, and a request with a wrong token uses up the address's allowance.
+
+With the limit off, the collector logs this at startup:
 
 ```text
 {"time":"...","level":"WARN","msg":"rate limiting disabled; ingest endpoints accept requests unthrottled"}
 ```
 
-The limit covers every path under `/v1/otherlode/`. That includes the four ingest paths, wrong methods, and unknown paths. The limit never covers `/healthz` or `/metrics`.
+### Many instances behind one address
 
-The limit runs before the token check. A request over the limit gets a 429 and never reaches authentication, so the limit caps a flood whether or not it carries a valid token. A request with a wrong agent token still counts against its address's bucket.
+An agent sends every 60 seconds by default, so many instances can share one address without coming near 5 requests per second. The exception is startup, when each instance sends its manifest, its class listing and its static baseline at about the same time, and the last two can take several requests each. If several instances behind one NAT address start together, they can use up the burst. If you see `429`s then, raise `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST`.
 
-### What a limited request gets
+The agent [sends what was refused again later](/docs/agent/data-sent#when-the-receiver-is-down-or-refuses-a-payload), so a `429` only delays it.
 
-A request over the limit gets status 429, the body `rate limit exceeded`, and a `Retry-After` header. The header holds the seconds until the bucket has a token again, rounded up to a whole second, and never less than 1. At the default rate it is always `1`. A refused request does not use a token. The collector counts each one in `otherlode_collector_rate_limited_total`.
+### Behind a proxy
 
-The defaults leave room for the agent's schedule. An agent flushes every 60 seconds by default, so many instances behind one address stay far below 5 requests per second.
-
-### Startup requests
-
-At startup an instance sends its manifest, its class listing chunks and its static baseline chunks, each without waiting for the others. Several instances that start together behind one address can use up the burst of 20. The agent retries a 429 a few times within one send. If the chunk is still refused, the agent keeps it and sends the rest later, one chunk per flush, so a 429 does not lose the scan. See [after a failed send](/docs/agent/data-sent#after-a-failed-send) and [retries inside one send](/docs/agent/data-sent#retries-inside-one-send). If many instances share an address and you see 429s, raise `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST`.
-
-### Which address counts
-
-By default the collector keys on the connection's remote address with the port removed. Behind a reverse proxy or load balancer, every request then comes from the proxy and all agents share one bucket.
-
-To key on the real client address, set `OTHERLODE_COLLECTOR_CLIENT_IP_HEADER` to the header your proxy writes it into.
+Behind a reverse proxy or load balancer, every request comes from the proxy's address, so all your agents share one limit. Name the header that your proxy writes the client's address into:
 
 ```bash
 OTHERLODE_COLLECTOR_CLIENT_IP_HEADER=X-Forwarded-For
 ```
 
-The collector reads the header like this.
+If the header holds a list, the collector uses the last entry, which is the one that the nearest proxy added. It does the same when the header appears on several lines. If a request has no such header, the collector uses the address of the connection.
 
-- It joins all lines of the header, so it also reads the address from a proxy that adds its own line instead of appending.
-- It takes the last non-empty comma-separated entry, which is the one the proxy directly in front of the collector wrote.
-- It removes a port from that entry.
-- If the header is absent or empty, it uses the remote address.
-- If the entry is not an IP address, it uses the entry text as the key.
+**Set this only when nothing can reach the collector except through that proxy**, and the proxy overwrites the header or appends to it. The collector trusts what the header says, so a client that connects directly could give itself a new allowance with every request.
 
-The collector trusts the header as written. Set it only when clients can reach the collector through that proxy alone, and the proxy overwrites or appends to the header. A client that reaches the collector directly can send any value and pick its own bucket.
+### IPv6
 
-### Address forms
+Each IPv6 address has a limit of its own. One sender can hold a whole `/64` of them, so if the collector faces the internet, give each `/64` one limit:
 
-An IPv4 address and an IPv4-mapped IPv6 address both key on the IPv4 address.
+```bash
+OTHERLODE_COLLECTOR_RATE_LIMIT_IPV6_PREFIX=64
+```
 
-By default each IPv6 address has its own bucket. One sender can cycle through the 2^64 addresses of a `/64`. If the collector faces the internet directly, set `OTHERLODE_COLLECTOR_RATE_LIMIT_IPV6_PREFIX=64` so all addresses in one `/64` share a bucket. Keep the default when many agents share a `/64`, as VPC subnets and per-node pod ranges often do.
+Leave it at the default of `128` when many agents share a `/64`, as they often do in VPC subnets and per-node pod ranges.
 
-### Tracked clients
+### Tracked addresses
 
-The collector tracks at most 100,000 client addresses. This number is fixed. When the table is full, a request from a new address evicts the least recently used one. The evicted address loses only its bucket and gets a full one on its next request. A flood of new addresses pushes out idle clients first and never locks out a new one.
+The collector keeps track of up to 100,000 addresses. When a new one arrives after that, it forgets the address it has gone longest without hearing from. A forgotten address starts again with a full burst, so a flood of new addresses never locks anyone out. An address that sends nothing for 10 minutes can be forgotten too.
 
-Every 10 minutes the collector also drops addresses that sent nothing for 10 minutes.
+## Payload size
 
-## Request size and content
+These limits are fixed. The agent [splits its payloads](/docs/agent/data-sent#chunk-caps) to stay below them.
 
-The collector reads the whole body and counts its elements before it decodes anything. These checks run first.
-
-| Condition | Status | Metric reason |
+| Limit | Value | Over it |
 |---|---|---|
-| `Content-Type` is not `application/x-protobuf`. Parameters such as `charset` are allowed. | 415 | `content_type` |
-| `Content-Encoding` names anything but `identity`. The collector does not decompress. | 415 | `content_type` |
-| The body is larger than 16 MiB. | 413 | `too_large` |
-| The body cannot be read to the end. | 400 | `read` |
-| The body holds more elements than the limit for its payload. | 413 | `too_many_elements` |
-
-The 16 MiB limit is fixed. It protects the collector's memory from a bad or hostile sender. The agent does not retry a 413 within a send. See [after a failed send](/docs/agent/data-sent#after-a-failed-send) for what it does next.
+| Request body | 16 MiB | `413` with `request body too large` |
+| Elements in the payload | [Depends on the payload](#element-limit) | `413` with `payload has too many elements` |
+| Time for the whole request to arrive | 10 seconds | The collector closes the connection without an answer. A body that arrives after 9 seconds gets a `503`. |
 
 ### Element limit
 
-An element is an embedded message or one entry of a repeated field. The collector counts them at every depth. A call edge inside a branch site inside a probe location counts three times. The resource counts as one. A repeated number counts once for each value. The collector does not count a field it does not know.
+A small body can hold a payload that takes a lot of memory to decode, so the collector also counts what is in it. An element is one message or one entry of a repeated field, at any depth. A call edge inside a branch site inside a probe counts as three.
 
 | Payload | Most elements |
 |---|---|
@@ -94,72 +80,51 @@ An element is an embedded message or one entry of a repeated field. The collecto
 | Static baseline chunk | 200,000 |
 | Class listing chunk | 100,000 |
 
-A payload over its limit gets status 413 and the body `payload has too many elements`. The limits are fixed and no setting changes them. The collector logs a `WARN` line and counts the request under reason `too_many_elements`. The line never quotes the body.
-
-The count reads the wire format and allocates nothing for the elements. It runs before the request asks for a decode slot. A body that is not valid protobuf gets a 400 from the decode, unless the count passes the limit first.
-
-At these limits, Otherlode's ingest used at most about 230 MiB for one payload, with the decode and its own write included. The agent's chunks stay far below these limits. The agent cannot send a single class with more elements than a limit.
-
-The metric is `otherlode_collector_ingest_rejected_total` with the labels `payload` and `reason`.
-
-### Server timeouts
-
-The timeouts are fixed.
-
-| Timeout | Value |
-|---|---|
-| Read the request headers | 5 seconds |
-| Read the whole request, body included | 10 seconds |
-| Write the response, counted from the end of the headers | 10 seconds |
-| Idle connection | 60 seconds |
-
-A 16 MiB body has to arrive within the 10-second read timeout. A client on a slow link can fail here before it hits any other limit.
+[Troubleshooting](troubleshooting#413) says what the collector logs for one over the limit, and what to do.
 
 ## Decode cap
 
-Decoding a payload can take far more memory than the body. The [element limit](#element-limit) bounds one decode. Otherlode's ingest used about 230 MiB at the limits. The decoded message also stays in memory until the collector has marshalled it and holds a forward slot.
+`OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` caps how many payloads the collector decodes at one time. The default is the number of CPUs that Go uses. A higher number takes more memory and doesn't decode any faster. You can't turn the cap off.
 
-`OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` caps how many requests the collector decodes at one time. It defaults to the number of CPUs the Go runtime uses, because decoding is CPU-bound and more parallel decodes add memory but no speed. The value must be an integer above 0. Anything else stops the collector at startup. You cannot turn the cap off.
-
-A request reads its body and counts its elements before it asks for a slot. A slow client therefore holds no slot while it uploads. A request that finds no free slot waits up to 1 second, then gets a 503 with `Retry-After: 1`. The collector counts it under reason `busy`. It also logs a warning, at most one a minute:
+A payload that finds no free decode slot waits up to 1 second. Then the agent gets a `503` with `Retry-After: 1`, `otherlode_collector_ingest_rejected_total{reason="busy"}` goes up, and the collector logs a warning, at most once a minute:
 
 ```text
 {"time":"...","level":"WARN","msg":"refusing delta batch: no decode slot came free","wait":"1s","max_concurrent_decodes":4,"unlogged_busy_refusals":17}
 ```
 
-`unlogged_busy_refusals` counts the refusals since the previous warning that got no line of their own. The counter counts every refusal. If the client disconnects while it waits, the collector counts reason `canceled` and answers 503 with `Retry-After: 1`. The agent retries a 503 within the send and again on the next flush.
+`unlogged_busy_refusals` counts the refusals since the line before that got no line of their own.
 
-The cap does not limit how many requests wait. Each waiting request holds its body, up to 16 MiB, for at most 1 second.
-
-A request keeps its decode slot until it holds a forward slot. When `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS` forwards are already in flight, requests wait for a forward slot with their decode slots held, so a slow Otherlode fills the decode cap and the refusals above start. Raising the decode cap raises the decode memory term below in the same proportion. See [the forward limit](forwarding#the-forward-limit).
-
-## Forward limit and time budget
-
-`OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS` caps the forwards in flight to Otherlode. It defaults to 32, and the value must be an integer above 0.
-
-A request has 9 seconds from the moment the collector starts on it. The wait for a decode slot and the forward share that time. `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT` defaults to 8 seconds, and the collector refuses a value of 9 seconds or more at startup. When the time runs out, the agent gets a 503 with `Retry-After: 5`. [Forwarding](forwarding#time-limits) covers the limits.
+Look at Otherlode before you raise the cap. A payload holds its decode slot until it [starts on its way to Otherlode](forwarding#the-forward-limit), so when Otherlode is slow, the forwards fill up first and the decode slots after them. A slow upload doesn't hold a slot, because the collector reads the whole body first.
 
 ## Worst-case memory
 
-The worst-case memory is the sum of three parts.
+At its busiest, the collector holds three things:
 
-- **Decoding.** This part is the decode cap times the memory of the largest decode. Otherlode's ingest used about 230 MiB for the largest payload at the element limits.
-- **Waiting bodies.** This part is the number of requests waiting for a decode slot, times 16 MiB each. A request waits at most 1 second.
-- **Forwards in flight.** This part is `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS` times the largest marshalled payload. A forward holds its marshalled payload until Otherlode answers or the request time runs out. The collector marshals a payload after it processes it, so blanking and re-keying change its size from the body the agent sent.
+| What | At most |
+|---|---|
+| Payloads being decoded | `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` × about 230 MiB. That is the most that one payload within the element limits took in Otherlode's own ingest, which uses the same decoder |
+| Payloads on their way to Otherlode | `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS` × the size of a payload, which is about that of the body the agent sent |
+| Bodies waiting for a decode slot | 16 MiB for each request, for at most 1 second. There is no cap on how many can wait. |
 
-The collector keeps no queue, so no term grows with the time Otherlode is slow. A slow Otherlode fills the forward slots and then the decode slots. Requests past that wait at most 1 second and get a 503, so the three terms stay at their caps.
+An agent keeps each payload under 8 MiB, so the last two stay lower when only agents can reach the collector. The collector keeps no queue, so its memory doesn't grow with the length of an outage.
 
-The decode and waiting-body terms depend on traffic and payload content. Two steps keep them in bounds.
+To bound the memory:
 
-1. Set `GOMEMLIMIT`, which the Go runtime reads, and set a container memory limit above it.
-2. Keep authentication on. Without a token check, anyone who can reach the collector can send large bodies and fill the waiting-body term.
+1. Set a memory limit on the container, and set `GOMEMLIMIT` a little below it.
+2. Keep the agent token on. Without it, anyone who can reach the collector can send it large bodies.
+3. Keep the rate limit on, unless a proxy in front already limits requests.
 
-The rate limit also caps how fast one address can send, so keep it on unless a proxy in front already limits requests.
+To size a collector, start from the defaults and watch two counters: `otherlode_collector_ingest_rejected_total` with the reason `busy`, and `otherlode_collector_rate_limited_total`. See [Health checks, metrics and logs](monitoring).
 
-No fixed rule says how many collectors to run or which values to use. Start from the defaults and watch `otherlode_collector_ingest_rejected_total` for the `busy` reason and `otherlode_collector_rate_limited_total`. See [health checks, metrics and logs](monitoring).
+## Connection timeouts
 
-## Related pages
+These are fixed:
 
-- [Configuration](configuration) lists every setting.
-- [Forwarding](forwarding) covers the forward limit and the time limits that the memory estimate includes.
-- [Troubleshooting](troubleshooting) covers agents that get 413, 415, 429 or 503.
+| Timeout | Value |
+|---|---|
+| Request headers | 5 seconds |
+| Whole request, body included | 10 seconds |
+| Response, counted from the end of the request headers | 10 seconds |
+| Idle connection | 60 seconds |
+
+Within these, the collector gives itself 9 seconds to deal with a request. [Time limits](forwarding#time-limits) says how that is spent.

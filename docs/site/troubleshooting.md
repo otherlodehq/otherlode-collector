@@ -1,320 +1,309 @@
 ---
 title: Troubleshooting
-description: Find the cause of a collector that will not start, an agent that gets a 401, 404, 405, 413, 415, 429, 400 or 503, a payload that Otherlode did not store, a 403 for redaction, a payload that Otherlode stores but does not track, branch history that starts over, the stripped-fields warning, a token rotation that did not apply, a shared rate limit or a failing healthcheck.
+description: Look up a collector log line, an error status an agent got, or a symptom such as missing data or a failing healthcheck, and find the cause and the fix.
 order: 110
 ---
 
-Every entry starts from something you see, either a log line or an HTTP status. Each gives the text as the collector writes it, the cause, and the fix. Each fix links the page that covers the detail.
-
-## Read the collector's log
-
-The collector writes one JSON object per line to standard output. Read it with `docker logs`, `kubectl logs` or your log shipper. The `msg` field holds the message and the `level` field holds `INFO`, `WARN` or `ERROR`.
+Search this page for the text of the log line you have, or for the status your agent got. The collector writes its log to standard output, one JSON object per line, and `msg` holds the message:
 
 ```text
 {"time":"2026-10-10T16:31:59.20978+01:00","level":"ERROR","msg":"OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE are both set; set one"}
 ```
 
-The default level is `info`, and this page quotes only what you see at that level. To see more, set `OTHERLODE_COLLECTOR_LOG_LEVEL` to `debug`, `info`, `warn` or `error`, in any letter case, and restart the collector. [Health checks, metrics and logs](monitoring) covers the log format and the counters that this page refers to.
+Some text below varies from case to case, such as a path, a number or the name of a payload. Where a line says `delta batch`, it can also say `manifest`, `static baseline` or `class listing`.
+
+If agents reach the collector but nothing shows up in Otherlode, check the log for a [failed forward](#otherlode-did-not-store-a-payload), and then for the [startup warning](#warnings-at-startup) that no forward URL is set.
 
 ## The collector does not start
 
-A startup failure logs one `ERROR` line and exits with code 1. The collector reads every setting once and stops at the first one it cannot use. Fix that setting, start again, and read the next line if there is one. [Configuration](configuration) lists every setting with its default and accepted values.
+The collector stops at the first setting it can't use, logs one `ERROR` line about it and exits with code 1. After you fix that one, the next start can stop at another. [Configuration](configuration) lists what each setting accepts.
 
 ### No agent token is set
 
 ```text
-{"time":"...","level":"ERROR","msg":"neither OTHERLODE_COLLECTOR_AUTH_TOKEN nor OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE is set; refusing to start without auth (set OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1 to run unauthenticated)"}
+neither OTHERLODE_COLLECTOR_AUTH_TOKEN nor OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE is set; refusing to start without auth (set OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1 to run unauthenticated)
 ```
 
-The collector refuses to accept agent traffic without a token. Set `OTHERLODE_COLLECTOR_AUTH_TOKEN` or `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE`. [Set and rotate tokens](tokens) shows both.
+[Set an agent token](tokens#set-the-agent-token). Use the opt-out only on your own machine, because it lets anyone who can reach the port send payloads under your ingest key.
 
-The opt-out `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1` is for local use only. With it, anyone who can reach the port can send payloads that the collector forwards under your key.
-
-A value of `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH` that Go cannot read as a boolean, such as `yes`, stops startup with its own line, even when a token is set:
-
-```text
-{"time":"...","level":"ERROR","msg":"OTHERLODE_COLLECTOR_INSECURE_NO_AUTH: strconv.ParseBool: parsing \"yes\": invalid syntax"}
-```
-
-Use `1` or `true` to opt out, or unset the variable.
-
-### The token settings conflict or hold nothing usable
-
-| Log line | Cause and fix |
-|---|---|
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE are both set; set one` | Unset one of the two. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN: entry 2 of 3 is empty` | The list has an empty entry, such as `a,,b` or a trailing comma. The line gives the position. Remove the empty entry. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: open /run/secrets/agent-tokens: no such file or directory` | The path does not exist inside the container. Check the volume or secret mount. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: /run/secrets/agent-tokens is not a regular file` | The path names a directory or a pipe. Point it at the file. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: /run/secrets/agent-tokens is larger than 1048576 bytes` | The file is over 1 MiB. A token file holds a few short lines. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: /run/secrets/agent-tokens: no token found` | The file is empty, or holds only blank lines and `#` comments. Add at least one token. |
-
-A token file that the collector cannot read stops startup even with the opt-out set, because you asked for that file.
-
-### The forward URL is not usable
-
-When you set `OTHERLODE_COLLECTOR_FORWARD_URL`, it must be an `http` or `https` URL with a host and no user info, query or fragment. The collector removes a trailing slash and keeps a path. Each bad value has its own line.
+### The agent token settings are wrong
 
 | Log line | Fix |
 |---|---|
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL "collector.example.com": scheme must be http or https` | Add the scheme. The line quotes the value you set, unless it holds an `@`. |
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL "https://": missing host` | Add the host. |
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL must not contain user info` | Remove `user:password@`. Use the forward key instead. |
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL: cannot parse` | The value holds an `@` and is not a URL the collector can read. Remove any `user:password@` and use the forward key instead. |
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL must not contain a query` | Remove everything from `?`. |
-| `OTHERLODE_COLLECTOR_FORWARD_URL: forward URL must not contain a fragment` | Remove everything from `#`. |
+| `OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE are both set; set one` | Unset one of the two. |
+| `OTHERLODE_COLLECTOR_AUTH_TOKEN: entry 2 of 3 is empty` | Remove the empty entry from the list. It comes from a doubled or trailing comma, as in `a,,b`. |
+| `OTHERLODE_COLLECTOR_AUTH_TOKEN: the list holds the redaction secret, which equals an agent auth token that every agent holds; use a secret of its own` | Make a separate [redaction secret](redaction#set-the-secret). A token file gives the same line, with `the file holds`. |
+| `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH: strconv.ParseBool: parsing "yes": invalid syntax` | Use `true` or `1`, or unset it. A bad value stops the collector even when a token is set. |
 
-The URL to use for Otherlode is on Otherlode's [connect page](/docs/server/connect). [Forwarding](forwarding) describes what the collector does with a payload once it has processed it.
+### A token, key or secret file is not usable
+
+These lines start with the name of the variable that holds the path: `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE`, `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE` or `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE`.
+
+| The line ends with | Fix |
+|---|---|
+| `open /run/secrets/agent-tokens: no such file or directory` | The path doesn't exist inside the container. Check the volume or secret mount. |
+| `open /run/secrets/agent-tokens: permission denied` | The image runs as a non-root user. Let that user read the file. |
+| `/run/secrets/agent-tokens is not a regular file` | The path leads to a directory or a pipe. Point it at the file. |
+| `/run/secrets/agent-tokens is larger than 1048576 bytes` | The file is over 1 MiB, so it is probably the wrong one. |
+| `/run/secrets/agent-tokens: no token found` | The agent token file is empty, or holds only blank lines and `#` comments. Add a token. |
+| `/run/secrets/forward-key: found 2 tokens, want exactly one` | A forward key file and a secret file must hold exactly one. An empty file gives `found 0 tokens`. |
+
+The collector doesn't start with a broken token file even when `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH` is on.
+
+### The forward URL is not usable
+
+These lines start with `OTHERLODE_COLLECTOR_FORWARD_URL:`. For Otherlode, the URL is `https://ingest.otherlode.dev`.
+
+| The line ends with | Fix |
+|---|---|
+| `forward URL "collector.example.com": scheme must be http or https` | Add `https://` in front. |
+| `forward URL "https://": missing host` | Add the host. |
+| `forward URL "https://example.com:abc": invalid port ":abc" after host` | Correct the port. Other text that isn't a URL gets a line like this too, with its own reason at the end. |
+| `forward URL must not contain user info` | Remove `user:password@`, and [set the forward key](tokens#set-the-forward-key) instead. |
+| `forward URL must not contain a query` | Remove everything from `?`. |
+| `forward URL must not contain a fragment` | Remove everything from `#`. |
+| `forward URL: cannot parse` | The value holds an `@` and isn't a URL. The line doesn't quote it, in case it holds a password. |
 
 ### The forward key settings are wrong
 
-| Log line | Cause and fix |
+| Log line | Fix |
 |---|---|
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN or OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE is set but OTHERLODE_COLLECTOR_FORWARD_URL is empty; set OTHERLODE_COLLECTOR_FORWARD_URL or unset the key variable` | You set a key but no URL. Set the URL, or unset the key to run log-only. |
+| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN or OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE is set but OTHERLODE_COLLECTOR_FORWARD_URL is empty; set OTHERLODE_COLLECTOR_FORWARD_URL or unset the key variable` | Set the forward URL, or unset the key to run without forwarding. |
 | `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN and OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE are both set; set one` | Unset one of the two. |
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN holds only spaces` | The variable is set but blank. Set the key or unset the variable. |
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN: the key holds a control character at byte 12` | The key has a tab, newline or other control character inside it. The collector trims spaces, tabs and newlines at each end, so the character sits between other characters of the key. Copy the key again. A key file with such a character gives the same message after the file path. |
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE: /run/secrets/forward-key: found 2 tokens, want exactly one` | The key file must hold exactly one key. Remove the extra lines. |
-
-The key file can also fail with the first three file errors in the token table above, under the name `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE`. An empty key file gives `found 0 tokens, want exactly one`. [Set and rotate tokens](tokens) describes the key and its file.
+| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN holds only spaces` | Set the key, or unset the variable. |
+| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN: the key holds a control character at byte 12` | There is a tab, newline or other control character inside the key. Copy the key again. A key file gives the same line, with its path. |
+| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN: the value is the redaction secret, which equals the forward key that the backend holds; use a secret of its own` | Make a separate [redaction secret](redaction#set-the-secret). A key file gives the same line, with `the file holds`. |
 
 ### A number, a duration or a switch does not parse
 
-A value that does not parse, or a number that is zero or negative where the setting needs a positive one, gives a line that starts with the variable name.
-
-| Log line | Cause and fix |
+| Log line | Fix |
 |---|---|
-| `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS must be positive` | The same line applies to `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES`, and to `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT` at `0s` or below. Use a value above 0. |
-| `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT: time: invalid duration "abc"` | Use Go syntax such as `5s` or `8s`. |
-| `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT is 9s, which is not below the 9s time budget of one request; set it lower` | A request has 9 seconds in all, so the forward timeout must be below that. Use `8s`, the default, or less. The line quotes the value you set. `10s` gives the same line. |
-| `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS: strconv.Atoi: parsing "many": invalid syntax` | Use digits only. |
+| `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT: time: missing unit in duration "10"` | Add a unit, as in `5s`. |
+| `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT: time: invalid duration "abc"` | Use a duration such as `5s` or `500ms`. |
+| `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT is 9s, which is not below the 9s time budget of one request; set it lower` | Use less than `9s`. The default is `8s`. |
+| `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS must be positive` | Use a value above 0. `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` and `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT` give the same line. |
+| `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS: strconv.Atoi: parsing "many": invalid syntax` | Use a whole number, with no spaces or unit. The other whole-number settings give the same line. |
 | `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS: strconv.ParseFloat: parsing "fast": invalid syntax` | Use a number. `0` turns the limit off. |
-| `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS must not be negative` | Use 0 or more. Infinity and NaN give `must be a finite number`. |
-| `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST must be positive when rate limiting is enabled` | Use 1 or more, or set the rate to 0. |
+| `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS must not be negative` or `must be a finite number` | Use 0 or more. |
+| `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST must be positive when rate limiting is enabled` | Use 1 or more, or set the rate to `0`. |
 | `OTHERLODE_COLLECTOR_RATE_LIMIT_IPV6_PREFIX must be from 1 to 128` | Use a whole number from 1 to 128. |
-| `OTHERLODE_COLLECTOR_LOG_LEVEL: slog: level string "loud": unknown name` | Use `debug`, `info`, `warn` or `error`, in any letter case, with an optional offset such as `warn+1`. `warning` is not a level. |
-
-[Rate and memory limits](limits) and [forwarding](forwarding) explain what each of these settings does, and [health checks, metrics and logs](monitoring) covers the log level.
+| `OTHERLODE_COLLECTOR_LOG_LEVEL: slog: level string "warning": unknown name` | Use `debug`, `info`, `warn` or `error`. |
 
 ### The environment, namespace or redaction settings are wrong
 
-| Log line | Cause and fix |
-|---|---|
-| `OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION is set but OTHERLODE_COLLECTOR_ENVIRONMENT is empty; set OTHERLODE_COLLECTOR_ENVIRONMENT or unset OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION` | You set an action but no value. Set the value or unset the action. The namespace pair gives the same line with `SERVICE_NAMESPACE`. |
-| `OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION: invalid action "replace": must be "insert" or "upsert"` | Use `insert` or `upsert`, in any letter case. The namespace action gives the same line under its own name. |
-| `OTHERLODE_COLLECTOR_SERVICE_NAMESPACE is "..", which no URL path can name` | The collector refuses `.` and `..`. Pick another namespace. |
-| `OTHERLODE_COLLECTOR_ENVIRONMENT is not valid UTF-8` | The namespace gives the same line under its own name. Re-enter the value as UTF-8. |
-| `OTHERLODE_COLLECTOR_ENVIRONMENT is 2000 bytes, over the 1024-byte limit` | The namespace gives the same line under its own name. Use a value of at most 1024 bytes. |
-| `OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 2: error parsing regexp: missing closing ): ` followed by the pattern | The line number counts from 1. Fix that pattern. Each line is one regular expression. |
-| `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS: strconv.ParseBool: parsing "maybe": invalid syntax` | Use `true` or `false`. A typo stops startup, so it cannot leave blanking off. |
+The first four lines are the same for `OTHERLODE_COLLECTOR_SERVICE_NAMESPACE`, under its own name.
 
-[Set the environment and namespace](environment-and-namespace) and [blank out string literals](redaction) cover these settings.
+| Log line | Fix |
+|---|---|
+| `OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION is set but OTHERLODE_COLLECTOR_ENVIRONMENT is empty; set OTHERLODE_COLLECTOR_ENVIRONMENT or unset OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION` | Set the environment, or unset the action. |
+| `OTHERLODE_COLLECTOR_ENVIRONMENT_ACTION: invalid action "replace": must be "insert" or "upsert"` | Use `insert` or `upsert`, in any letter case. |
+| `OTHERLODE_COLLECTOR_ENVIRONMENT is not valid UTF-8` | Type the value again as UTF-8. |
+| `OTHERLODE_COLLECTOR_ENVIRONMENT is 2000 bytes, over the 1024-byte limit` | Use a shorter value. |
+| `OTHERLODE_COLLECTOR_SERVICE_NAMESPACE is "..", which no URL path can name` | Pick a namespace other than `.` and `..`. |
+| ``OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 2: error parsing regexp: missing closing ): `(oops` `` | Fix the pattern on that line. Lines count from 1, blank ones included. |
+| `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS: strconv.ParseBool: parsing "yes": invalid syntax` | Use `true` or `false`. |
 
 ### The redaction secret is missing or unusable
 
-While blanking is on, the collector needs a secret in `OTHERLODE_COLLECTOR_REDACT_SECRET` or `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE`. No line quotes the secret.
+[Set the secret](redaction#set-the-secret) has the rules for the secret. No log line quotes it.
 
-| Log line | Cause and fix |
+| Log line | Fix |
 |---|---|
-| `redaction is on but neither OTHERLODE_COLLECTOR_REDACT_SECRET nor OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set; refusing to start, since plain branch and site keys let anyone who holds them test guesses at a redacted literal` | Set one of the two. Use the secret the tenant's other collectors use. If this is the tenant's first collector, make one with `openssl rand -hex 32`. |
+| `redaction is on but neither OTHERLODE_COLLECTOR_REDACT_SECRET nor OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set; refusing to start, since plain branch and site keys let anyone who holds them test guesses at a redacted literal` | Set one of the two, to the secret that your tenant's other collectors use. If this is the first collector, make one with `openssl rand -hex 32`. |
+| `OTHERLODE_COLLECTOR_REDACT_SECRET or OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set but redaction is off; set OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES or OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS, or unset the secret variable` | Turn redaction on, or unset the secret. `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS=false` counts as off. |
 | `OTHERLODE_COLLECTOR_REDACT_SECRET and OTHERLODE_COLLECTOR_REDACT_SECRET_FILE are both set; set one` | Unset one of the two. |
-| `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret is 5 bytes, want at least 32` | Use a secret of at least 32 bytes. |
-| `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret holds a control character at byte 16` | Remove the tab, newline or other control character. |
-| `OTHERLODE_COLLECTOR_REDACT_SECRET holds only spaces` | Set the secret or unset the variable. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN: the list holds the redaction secret, which equals an agent auth token that every agent holds; use a secret of its own` | Use a separate secret. |
-| `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: /run/secrets/collector-tokens: the file holds the redaction secret, which equals an agent auth token that every agent holds; use a secret of its own` | Use a separate secret. |
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN: the value is the redaction secret, which equals the forward key that the backend holds; use a secret of its own` | Use a separate secret. |
-| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE: /run/secrets/forward-key: the file holds the redaction secret, which equals the forward key that the backend holds; use a secret of its own` | Use a separate secret. |
-| `OTHERLODE_COLLECTOR_REDACT_SECRET or OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set but redaction is off; set OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES or OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS, or unset the secret variable` | Turn blanking on, or unset the secret variable. `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS=false` counts as off. |
+| `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret is 5 bytes, want at least 32` | Use a longer secret. A secret file gives the same line under its own variable. |
+| `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret holds a control character at byte 16` | Remove the tab, newline or other control character. A secret file gives the same line under its own variable. |
+| `OTHERLODE_COLLECTOR_REDACT_SECRET holds only spaces` | Set the secret, or unset the variable. |
 
-A secret file gives the same `OTHERLODE_COLLECTOR_REDACT_SECRET` lines under `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE`, plus the first three file errors in the token table above. A file with no secret gives `found 0 tokens, want exactly one`, and a file with two gives `found 2 tokens, want exactly one`. [Replace branch and site keys](redaction#replace-branch-and-site-keys) has the rules.
+If the line says that a token or a key holds the redaction secret, see [the agent token settings](#the-agent-token-settings-are-wrong) or [the forward key settings](#the-forward-key-settings-are-wrong).
 
 ### The collector cannot listen
 
-```text
-{"time":"2026-10-10T17:32:27.534316+01:00","level":"ERROR","msg":"OTHERLODE_COLLECTOR_ADDR: listen tcp :4319: bind: address already in use"}
-```
+These lines start with `OTHERLODE_COLLECTOR_ADDR:`.
 
-The collector opens the port after it has checked every other setting. If it cannot, it logs the cause and exits with code 1. It does not log `otherlode-collector listening`, which appears only once the port is open.
-
-| Log line | Cause and fix |
+| The line ends with | Fix |
 |---|---|
-| `OTHERLODE_COLLECTOR_ADDR: listen tcp :4319: bind: address already in use` | Another process holds the port. Stop it, or set `OTHERLODE_COLLECTOR_ADDR` to a free port. |
-| `OTHERLODE_COLLECTOR_ADDR: listen tcp: address bad: missing port in address` | `OTHERLODE_COLLECTOR_ADDR` has no port. Use `host:port` or `:port`. |
-| `OTHERLODE_COLLECTOR_ADDR: listen tcp: address 99999: invalid port` | The port is out of range. |
+| `listen tcp :4319: bind: address already in use` | Stop the process that has the port, or pick another port. |
+| `listen tcp :80: bind: permission denied` | The image runs as a non-root user, which may not be allowed a port below 1024. Use a higher port, and map the low one to it. |
+| `listen tcp: address collector: missing port in address` | Write `host:port` or `:port`. |
+| `listen tcp: address 99999: invalid port` | Use a port up to 65535. |
 
-The image runs as `nonroot` and listens on `:4319` by default. [Deploy the collector](deploy) covers the listen address.
+## Warnings at startup
 
-## Agents get a 401, 404, 405, 413, 415, 429, 400 or 503
+The collector runs after these, though perhaps not the way you meant.
 
-This section covers what the collector answers. For what the agent logs and does about each status, see the agent's [Nothing reaches Otherlode or the collector](/docs/agent/troubleshooting#nothing-reaches-otherlode-or-the-collector).
-
-The collector checks a request in this order. A path outside `/v1/otherlode/` gets a 404 or 405 at once. Inside it, the rate limit comes first, then the token, then the path, method, content type, size and body. So a request with a wrong token to a wrong path gets a 401, not a 404.
-
-The collector writes no log line for a 401, 404, 405, 415 or 429, or for a 413 about body size. It does log a `WARN` or `ERROR` line for a 400, a 503 and a 413 about element count. The counter `otherlode_collector_ingest_rejected_total`, labelled by `payload` and `reason`, counts the rejections that reach the ingest handler. The 401 and the 429 have their own counters, `otherlode_collector_auth_rejected_total` and `otherlode_collector_rate_limited_total`.
-
-### 401
-
-The response carries `WWW-Authenticate: Bearer realm="otherlode-collector"` and the body `unauthorized`. The request had no `Authorization` header, used a scheme other than `Bearer`, or sent a token that is not in the collector's list. The collector does not say which.
-
-1. Compare the token the agent has with the one the collector holds. The agent's is `OTHERLODE_AUTH_TOKEN`.
-2. If you just rotated a token, look for `token file changed` in the log. See [A token rotation has not taken effect](#a-token-rotation-has-not-taken-effect).
-3. Test from the agent's host with `curl -i -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/x-protobuf" http://collector:4319/v1/otherlode/deltas`. A 400 with `invalid delta batch: missing resource` means the collector accepted the token.
-
-With `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1` the collector never answers 401. [Set and rotate tokens](tokens) covers the list, and the agent's [authToken](/docs/agent/configuration#authtoken) is the other half.
-
-### 404
-
-The body is `404 page not found`. The collector serves exactly four paths for agents, and an agent posts to them under its `exportUrl`.
-
-| Path | Carries |
+| Log line | What it means |
 |---|---|
-| `/v1/otherlode/deltas` | Delta batches |
-| `/v1/otherlode/manifest` | The probe manifest |
-| `/v1/otherlode/static-baseline` | The static baseline |
-| `/v1/otherlode/class-listing` | The class listing |
+| `OTHERLODE_COLLECTOR_FORWARD_URL not set; ingest payloads are only logged, not forwarded` | Agents get a `202` for payloads that go nowhere. [Set the forward URL](forwarding#set-the-forward-url). If agents already reported to this collector, stop their services first and start them again afterwards, as [Try it without forwarding](deploy#try-it-without-forwarding) explains. |
+| `OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE not set; ingest endpoints are unauthenticated` | Anyone who can reach the collector can send it payloads. [Set an agent token](tokens#set-the-agent-token) anywhere but on your own machine. |
+| `forward URL uses plain http; the backend auth token is sent unencrypted` | Use an `https://` forward URL, unless you control the network all the way there. |
+| `rate limiting disabled; ingest endpoints accept requests unthrottled` | `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` is `0`. |
 
-Any other path is a 404, including a trailing slash and any prefix. The usual cause is a path in the agent's `exportUrl` that the collector does not expect. The agent appends the four paths to whatever `exportUrl` holds, so `https://gateway.example.com/otherlode` posts to `/otherlode/v1/otherlode/deltas`. Either strip the prefix at the proxy before the request reaches the collector, or remove the path from `exportUrl`. [The agent's `exportUrl`](/docs/agent/configuration#exporturl) says how it builds the URL.
+## An agent gets an error status
 
-### 405
+An error can come from the collector, from Otherlode through the collector, or from a proxy in between. Look in the collector's log first:
 
-The body is `Method Not Allowed`, with an `Allow: POST` header on the ingest paths. The request used another method, such as `GET`, on an ingest path. The agent sends only `POST`. Check any proxy rule that changes the method. `/healthz` and `/metrics` accept only `GET`, so a `POST` there gets a 405 as well.
+- With a line that starts `sink refused` or `sink rejected`, the payload reached the collector and Otherlode didn't store it. Go to [Otherlode did not store a payload](#otherlode-did-not-store-a-payload). The collector's answer has an empty body.
+- Otherwise the collector refused the request itself, and the entries below apply. Each gives the body that the collector sends. If the body you see is something else, a proxy in front of the collector sent it.
 
-### 413
+The collector checks the rate limit first, then the token, then the path and the method, and the payload last. So a wrong token gets a `401` even on a wrong path, and once you fix it you can still get a `404`.
 
-The body is `request body too large` or `payload has too many elements`.
+The collector logs nothing when it refuses a request with a `401`, `404`, `405`, `415` or `429`, or because the body is too large. To see those, look at the [ingest counters](monitoring#ingest-counters).
 
-`request body too large` means the request body is over 16 MiB. The limit is fixed and no setting changes it. [Rate and memory limits](limits) explains the 16 MiB limit, and the agent's [data sent](/docs/agent/data-sent#chunk-caps) lists the caps that keep its payloads under it.
-
-`payload has too many elements` means the payload holds more elements than the limit for its kind. The collector logs a `WARN` line such as `refusing manifest with too many elements`, with the `limit` and the body size in `bytes`. The counter `otherlode_collector_ingest_rejected_total{reason="too_many_elements"}` counts each one. The limits are fixed. [Rate and memory limits](limits#element-limit) lists them.
-
-If the body text is neither, the 413 comes from a proxy or gateway in front of the collector. Raise its request-size limit to at least 16 MiB.
-
-### 415
-
-The body is `unsupported content type` or `unsupported content encoding`. The ingest paths accept `Content-Type: application/x-protobuf`, with parameters such as a charset allowed. They accept no `Content-Encoding` other than `identity`, because the collector does not decompress. A proxy that compresses request bodies with `gzip` causes `unsupported content encoding`. Turn request compression off for these paths. A client that sends another type, such as a browser or a probe, causes `unsupported content type`.
-
-### 429
-
-The body is `rate limit exceeded`, and the response carries `Retry-After` in whole seconds. One client address sent more than the limit, which defaults to 5 requests per second with a burst of 20. The counter `otherlode_collector_rate_limited_total` counts these.
-
-An agent flushes every 60 seconds by default, so one agent rarely reaches this limit. If many agents get it, they share an address. See [All agents share one rate limit behind a proxy](#all-agents-share-one-rate-limit-behind-a-proxy). If one host sends a burst, raise the limit with `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` and `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST`. [Rate and memory limits](limits) has the settings.
+The agent's page says [what the agent logs and does](/docs/agent/troubleshooting#otherlode-or-the-collector-answers-with-a-status) for each status.
 
 ### 400
 
-A 400 means the collector read the request and could not use it. The body says why, and the collector logs a `WARN` line for the first two forms.
+The collector could read the request but not use the payload. The body and the log line both say why, as in `invalid delta batch: resource.service_name is empty`.
 
-| Response body | Log `msg` | Cause |
-|---|---|---|
-| `malformed delta batch` | `rejecting malformed delta batch` | The body is not valid protobuf. Something other than an Otherlode agent sent it, or a proxy changed the body. |
-| `invalid delta batch: resource.service_name is empty` | `rejecting invalid delta batch` | The body decoded, but the agent's identity is missing or unusable. |
-| `failed to read body` | none | The collector could not read the body to the end, for example because the client disconnected. |
-
-The collector says `manifest`, `static baseline` or `class listing` in place of `delta batch` for the other three paths. The text after `invalid` is one of these.
-
-| Detail | Cause and fix |
+| Reason | Cause and fix |
 |---|---|
-| `missing resource` | The payload has no identity block. Something other than an Otherlode agent sent it. |
-| `resource.service_name is empty` | The agent has no service name. Set it in the agent. The collector does not invent one. |
-| `resource.service_name is ".", which no URL path can name` | The name is `.` or `..`. Rename the service. The same rule applies to `resource.service_namespace`. |
-| `resource.service_instance_id is 5000 bytes, over the 1024-byte limit` | An identity value is longer than 1024 bytes. The message names the field, which is one of `service_name`, `service_version`, `service_instance_id`, `environment`, `run_id`, `service_namespace` or `agent_version`. Shorten the value in the agent. The agent makes `run_id` and `agent_version` itself, so a long one means something other than an Otherlode agent sent it. |
-| `resource.service_instance_id is empty` or `resource.run_id is empty` | The agent sent no instance or run identity. Run a supported agent. |
-| `resource.service_name holds a NUL byte` | An identity value holds a NUL character. The message names the field, as above. The agent skips such a value from its configuration, so something other than an Otherlode agent sent it. |
-| `deltas[3].first_seen_at is out of range` | A time in a delta batch or manifest is before 1970 or after the year 9999. The message names the list, the entry and the field. The agent takes these times from the host's clock, so check that the clock is set. |
-| `classes_failed_to_initialize[0].reason is not set` | A manifest names a class that failed to initialise and gives no reason. Something other than an Otherlode agent sent it. |
-| `dependencies[0].identities is empty` | A manifest lists a dependency with no identity. The agent gives every dependency at least one, so something other than an Otherlode agent sent it. |
-| `scanned_at is not set`, `chunk_count must be at least 1`, `chunk_index is negative` or `chunk_index is out of range for chunk_count` | A static baseline chunk is malformed. Something other than an Otherlode agent sent it. |
-| `listed_at is not set`, `chunk_count must be at least 1`, `chunk_index is negative` or `chunk_index is out of range for chunk_count` | A class listing chunk is malformed. Something other than an Otherlode agent sent it. |
+| `malformed delta batch` | The body isn't valid protobuf. A proxy changed it, or something other than an agent sent it. |
+| `failed to read body` | The connection broke before the whole body arrived. The collector logs nothing for this. |
+| `deltas[3].first_seen_at is out of range` | A time in the payload is before 1970 or after the year 9999. Check the clock on the agent's host. Other lists and times give the same message under their own names. |
 
-The agent's [configuration](/docs/agent/configuration) lists its service name and namespace options.
+An agent never sends a payload with one of the faults below, since it ignores a name or an ID that the collector would refuse. If you see one, find out what else sends to the collector:
+
+- `missing resource`
+- `resource.service_name is empty`, `resource.service_instance_id is empty` or `resource.run_id is empty`
+- `resource.service_name is ".", which no URL path can name`. The collector refuses `.` and `..`, also for `resource.service_namespace`.
+- `resource.service_instance_id is 5000 bytes, over the 1024-byte limit` or `resource.service_name holds a NUL byte`. Both checks cover `service_name`, `service_version`, `service_instance_id`, `environment`, `run_id`, `service_namespace` and `agent_version`.
+- `classes_failed_to_initialize[0].reason is not set`
+- `dependencies[0].identities is empty`
+- `scanned_at is not set`, `listed_at is not set`, `chunk_count must be at least 1`, `chunk_index is negative` or `chunk_index is out of range for chunk_count`
+
+### 401
+
+The body is `unauthorized`, with the header `WWW-Authenticate: Bearer realm="otherlode-collector"`. The agent sent no token, or one that the collector doesn't accept.
+
+1. Check that the agent's [`authToken`](/docs/agent/configuration#authtoken) is on the collector's list, letter for letter.
+2. If you just changed the token, see [A token rotation has not taken effect](#a-token-rotation-has-not-taken-effect).
+3. Try the token yourself from the agent's host:
+
+	```bash
+	curl -i -X POST -H "Authorization: Bearer $TOKEN" \
+	  -H "Content-Type: application/x-protobuf" \
+	  http://collector:4319/v1/otherlode/deltas
+	```
+
+	A `400` with `invalid delta batch: missing resource` means that the collector accepted the token.
+
+### 404
+
+The body is `404 page not found`. The collector serves four paths to agents, and a prefix or a trailing slash makes any of them a `404`:
+
+- `/v1/otherlode/deltas`
+- `/v1/otherlode/manifest`
+- `/v1/otherlode/static-baseline`
+- `/v1/otherlode/class-listing`
+
+The usual cause is a path in the agent's [`exportUrl`](/docs/agent/configuration#exporturl). The agent adds the paths above after it, so `https://gateway.example.com/otherlode` posts to `/otherlode/v1/otherlode/deltas`. Remove the path from `exportUrl`, or have your proxy strip it.
+
+### 405
+
+The body is `Method Not Allowed`, with an `Allow` header. The four agent paths take only `POST`, and an agent sends nothing else, so look for a proxy that changes the method. `/healthz` and `/metrics` take only `GET` and `HEAD`.
+
+### 413
+
+- **`request body too large`**: the body is over 16 MiB.
+- **`payload has too many elements`**: the payload is over the [element limit](limits#element-limit) for its kind. The collector also logs a warning, such as `refusing manifest with too many elements`, with the `limit` and the body's size in `bytes`.
+
+Both limits are fixed. An agent [keeps its payloads below them](/docs/agent/data-sent#chunk-caps), so check what else sends to the collector. With any other body, the `413` comes from a proxy in front of the collector. Let it pass requests of at least 16 MiB.
+
+### 415
+
+- **`unsupported content encoding`**: something compressed the body, and the collector doesn't decompress. Turn off request compression in your proxy for these paths.
+- **`unsupported content type`**: the `Content-Type` isn't `application/x-protobuf`. Something other than an agent sent the request.
+
+### 429
+
+The body is `rate limit exceeded`. One client address went over the collector's [rate limit](limits#rate-limit).
+
+An agent alone rarely does that. If many agents get a `429` together, they probably [share one address behind a proxy](#all-agents-share-one-rate-limit-behind-a-proxy). If it happens when many instances start at once behind one address, raise `OTHERLODE_COLLECTOR_RATE_LIMIT_BURST`.
 
 ### 503
 
-A 503 means the collector did not take a valid payload. The agent keeps its counts and builds the payload again on its next flush, so nothing is lost. The log line shows which cause applies.
+The collector was too busy, or the request too slow. These have an empty body and `Retry-After: 1`, and the log says which it was, at most once a minute for each:
 
-| Sign | Cause and fix |
+| Log line | Cause and fix |
 |---|---|
-| `ERROR` line `sink rejected delta batch` with a `reason`, `Retry-After: 5`, empty response body | Otherlode did not store the payload, or the collector could not forward it. The `reason` says why. [Otherlode did not store a payload](#otherlode-did-not-store-a-payload) has one entry for each. |
-| `ERROR` line `sink rejected delta batch` with `reason` `shutting_down` | The collector is stopping, for example during a rollout. This is expected and clears when the new collector is up. |
-| `WARN` line `refusing delta batch: no decode slot came free`, `Retry-After: 1`, empty body | No decode slot came free within 1 second. Too many large requests arrived at once, or forwards are slow and hold their decode slots. The collector logs at most one such line a minute, and its `unlogged_busy_refusals` field counts the refusals since the last line that got no line of their own. The counter `otherlode_collector_ingest_rejected_total{reason="busy"}` counts every one. If `otherlode_collector_forward_failed_total{reason="timeout"}` rises too, fix the route to Otherlode first. Otherwise raise `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` or give the collector more CPU and memory. [Rate and memory limits](limits) has the trade-off. |
-| `WARN` line `refusing delta batch: the request used its time budget before decoding started`, `Retry-After: 1`, empty body | The body took the whole of the request's 9-second budget to arrive, so none was left to decode it. The cause is a slow upload or a slow network path from the agent. Raising `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES` does not help. The line carries the `budget`. The collector logs at most one such line a minute, and its `unlogged_timeout_refusals` field counts the refusals since the last line. The counter `otherlode_collector_ingest_rejected_total{reason="timeout"}` counts every one. Check the network between the agent and the collector. |
+| `refusing delta batch: no decode slot came free` | Too many payloads arrived at once, or slow forwards hold the decode slots. If `otherlode_collector_forward_failed_total{reason="timeout"}` rises too, fix the route to Otherlode first. Otherwise raise [`OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES`](limits#decode-cap), or give the collector more CPU and memory. `unlogged_busy_refusals` counts the refusals since the last such line. |
+| `refusing delta batch: the request used its time budget before decoding started` | The body took over 9 seconds to arrive, which is the `budget` on the line. Check the network between the agent and the collector. `unlogged_timeout_refusals` counts the refusals since the last such line. After 10 seconds the collector closes the connection without an answer or a log line. |
 
-The `ERROR` and `WARN` lines name `manifest`, `static baseline` or `class listing` for the other payloads. The collector counts a request whose client has already disconnected under `canceled` and answers it with the same 503.
+An agent also gets a `503` when Otherlode [didn't store its payload](#otherlode-did-not-store-a-payload), which has `Retry-After: 5`.
 
 ## Otherlode did not store a payload
 
-The collector answers `202` only after Otherlode has answered `202`. When Otherlode does not store a payload, the collector logs one line, counts it in `otherlode_collector_forward_failed_total` with a `reason`, and answers the agent without a `202`. The agent keeps the payload's counts and sends them again on its next flush, so nothing is dropped. A service reads as behind until Otherlode stores a payload.
+The collector tries each payload once. If Otherlode doesn't store it, the collector logs a line, adds one to `otherlode_collector_forward_failed_total`, and passes the error on to the agent. The agent keeps its counts and sends them again at its next flush, so nothing is lost while its process runs. Until then, Otherlode shows the service's counts as behind.
+
+There are two kinds of line. Each appears at most once a minute for each payload type and cause, and `unlogged_sink_refusals` or `unlogged_sink_failures` counts the ones in between.
+
+### sink refused
+
+Otherlode answered with a `4xx`, and the agent gets the same status:
+
+```text
+{"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Unauthorized: backend returned 401 Unauthorized for service \"demo\" instance \"i1\"","status":401,"unlogged_sink_refusals":0,"backend_error":"unauthorized"}
+```
+
+`error` names the service and the instance. `backend_error` holds the error code from Otherlode's answer, if it had one.
+
+| `status` | `backend_error` | Cause and fix |
+|---|---|---|
+| `401` | `unauthorized` | Otherlode doesn't accept the forward key. It is missing, wrong, revoked or expired. [Set a working ingest key](tokens#set-the-forward-key). |
+| `403` | `this route needs an ingest key` | The key is a `read` key. Use an `ingest` key. |
+| `403` | `redaction_required` | Your tenant [requires redaction](/docs/server/require-redaction), and this collector has it off. [Turn redaction on](redaction#turn-redaction-on) with your tenant's secret. |
+| `403` | `redaction_secret_mismatch` | This collector's redaction secret isn't your tenant's. Compare the `secret_fingerprint` it logs at startup with another collector's, and set the same secret. |
+| `404` | None | The forward URL is wrong. For Otherlode, it is `https://ingest.otherlode.dev`, with no path. |
+| `429` | None | You are over [Otherlode's ingest limit](/docs/server/connect#the-ingest-limit). The agent sends again at its next flush. |
+
+Otherlode refuses every payload with the same `401`, `403` or `404` until you fix the setting. Restart the collector afterwards, unless you replaced the key in its file. Otherlode's page has [the detail on every answer](/docs/server/troubleshooting#the-collector-logs-a-refused-payload), including `400` and `413`.
+
+After a `400` or `422` for a static baseline or class listing, the agent [doesn't send the rest of it](/docs/agent/data-sent#after-a-failed-send) until its process restarts.
+
+### sink rejected
+
+Anything else went wrong, and the agent gets a `503` with `Retry-After: 5`:
 
 ```text
 {"time":"...","level":"ERROR","msg":"sink rejected delta batch","error":"backend returned 503 Service Unavailable for service \"demo\" instance \"i1\"","reason":"server_error","unlogged_sink_failures":0}
 ```
 
-The `error` field names the service and instance, and ends with Otherlode's status or the network error. The collector writes at most one line a minute for each payload type and cause. `unlogged_sink_failures` counts the failures since the previous line that got no line of their own, and the counter counts every one. A `4xx` from Otherlode logs a `WARN` line with `msg` `sink refused delta batch`, the `status` and `unlogged_sink_refusals` instead.
+`error` holds Otherlode's status or the network error. `reason` is also a label on the counter:
 
-When Otherlode's response body names an error code, the `WARN` line adds it as `backend_error`, such as `"backend_error":"ingest_key_invalid"`. The collector cuts the code to 64 bytes and replaces each byte outside printable ASCII with `?`.
+| `reason` | Cause and fix |
+|---|---|
+| `server_error` | Otherlode answered with a `5xx` or a redirect. A `5xx` normally clears by itself. If it doesn't, email [support@otherlode.dev](mailto:support@otherlode.dev). The collector doesn't follow redirects, so for a `3xx` set the forward URL to the final address. |
+| `timeout` | Otherlode didn't answer within `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT`, 8 seconds by default. Check the route from the collector to Otherlode, including `HTTPS_PROXY` and `NO_PROXY`. |
+| `transport` | The connection failed, for example on a DNS lookup, a refused connection or a TLS error. Check the forward URL and the route. |
+| `unexpected_status` | Something answered with a `2xx` that isn't `202`, which Otherlode never does. The forward URL points at the wrong service, or a proxy answers for Otherlode. The log also has `backend answered 2xx other than 202, so the payload is not counted as stored; check OTHERLODE_COLLECTOR_FORWARD_URL`, with the `status`. |
+| `busy` | The [forward limit](forwarding#the-forward-limit) was full, and no forward finished in time. If Otherlode is slow, fix that first. If it answers quickly, raise `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS`. |
+| `canceled` | The agent disconnected before Otherlode answered, or the collector ran out of time to shut down. |
+| `shutting_down` | The collector was stopping, for example in a rollout. This clears when the new one is up. |
+| `request` | The collector couldn't build the request, which is a bug. Email the line to support. |
 
-| `reason` | Answer to the agent | Meaning and fix |
-|---|---|---|
-| `server_error` | `503` | Otherlode answered a `5xx`, or a redirect or another status that is not `2xx`. The `error` field ends with the status. For a `5xx`, check Otherlode's status. For a redirect, point `OTHERLODE_COLLECTOR_FORWARD_URL` at the final URL, since the collector follows no redirect. |
-| `timeout` | `503` | Otherlode did not answer within `OTHERLODE_COLLECTOR_FORWARD_REQUEST_TIMEOUT`, 8 seconds by default. The `error` field ends with `context deadline exceeded`. Check the route from the collector to Otherlode, including `HTTPS_PROXY` and `NO_PROXY`. |
-| `transport` | `503` | The connection to Otherlode failed, for example on a DNS failure, a refused connection or a TLS error. The `error` field holds the network error. Check the URL and the route. |
-| `unexpected_status` | `503` | Otherlode, or something in front of it, answered a `2xx` other than `202`. A line `backend answered 2xx other than 202, so the payload is not counted as stored; check OTHERLODE_COLLECTOR_FORWARD_URL` comes first. The URL points at the wrong service, or a proxy answers for it. |
-| `busy` | `503` | `OTHERLODE_COLLECTOR_MAX_CONCURRENT_FORWARDS` forwards were in flight and none finished within the forward timeout. If Otherlode is slow, fix that first. If it answers quickly, raise the limit. |
-| `canceled` | `503` | The agent closed its connection, or the shutdown deadline passed, before Otherlode answered. |
-| `shutting_down` | `503` | The collector had begun to shut down. |
-| `rate_limited` | `429` | Otherlode answered `429`. The agent gets Otherlode's `Retry-After`. |
-| `rejected` | Otherlode's status | Otherlode answered another `4xx`. A `401` means Otherlode did not accept the forward key. Check `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN`. A `403` carries the code in `backend_error`. A `413` means Otherlode refused the size. |
-| `marshal` or `request` | `400` or `503` | The collector could not encode the payload or build the request. It means a collector bug, so keep the line and report it. |
+The counter has two more reasons, `rejected` and `rate_limited`, for the `4xx` answers above. It also has `marshal`, for a payload that the collector couldn't encode. The agent gets a `400` for that one, and it is a bug too.
 
-A `400` or `422` from Otherlode for a static baseline or class listing chunk makes the agent drop the chunks it has left, as [the agent's data sent page](/docs/agent/data-sent#after-a-failed-send) describes. Any other failure keeps them.
-
-If Otherlode stays unreachable, every agent reads as behind in Otherlode, and Otherlode makes no claim about the hits that agent has not delivered. When Otherlode answers again, the next flush of each agent catches up from its own totals. An agent whose process stops during the outage loses what it had not delivered, and reads in Otherlode as one that went silent. For what Otherlode's ingest answers and why, see Otherlode's [refused payload entries](/docs/server/troubleshooting#the-collector-logs-a-refused-payload).
-
-One more `WARN` line shows at startup and is not a failure.
-
-```text
-{"time":"...","level":"WARN","msg":"forward URL uses plain http; the backend auth token is sent unencrypted","url":"http://..."}
-```
-
-The forward URL starts with `http://` and a key is set. Use `https://`.
-
-### 403 with redaction_required or redaction_secret_mismatch
-
-```text
-{"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Forbidden: backend returned 403 Forbidden for service \"demo\" instance \"i1\"","status":403,"unlogged_sink_refusals":0,"backend_error":"redaction_required"}
-```
-
-The tenant has Otherlode require redaction, and this collector's payloads do not match. Otherlode reads the `Otherlode-Redaction` header that a collector sends while blanking is on.
-
-- `redaction_required` means the payload had no header. This collector has blanking off. Turn it on and give it the tenant's secret.
-- `redaction_secret_mismatch` means the header holds another fingerprint. This collector's secret differs from the tenant's. Compare the `secret_fingerprint` in its startup line with another collector's, and set the same secret.
-
-Otherlode refuses every payload from such a collector with `403` until you fix it and restart it, and the agent gets that `403` each time. [Let Otherlode refuse payloads that were not blanked](redaction#let-otherlode-refuse-payloads-that-were-not-blanked) covers the header. Any other `403` comes from the key. See Otherlode's [backend returned 403](/docs/server/troubleshooting#backend-returned-403).
+[What an outage costs you](how-it-works#what-an-outage-costs-you) says what is lost if Otherlode stays out of reach.
 
 ## Otherlode stores a payload but does not track it
-
-Otherlode answers a payload with `202`, so the collector counts it as delivered. When Otherlode stores the payload and does not judge it, the response carries an `Otherlode-Notice` header, and the collector logs a `WARN` line for it.
 
 ```text
 {"time":"2026-10-29T08:28:22.418Z","level":"WARN","msg":"backend stores the service's payloads but does not track the service, because the tenant's plan tracks no more services","notice":"service-over-cap","namespace":"","service":"checkout"}
 ```
 
-The `notice` field names the notice. The `namespace` and `service` fields say whose payload it was. The collector logs a line at most once an hour for each notice, namespace and service, so a service that stays in this state logs once an hour. It remembers 10,000 notice, namespace and service combinations at a time. Past that, a service it has no room for logs a line for every payload, so the lines repeat rather than stop. It counts every notice in `otherlode_collector_forward_notices_total`, labelled `notice`.
+Otherlode keeps what the service sends, but makes no findings for it. No collector setting changes that. `notice` says why:
 
-| `notice` | `msg` | Meaning and fix |
+| `notice` | `msg` | Cause |
 |---|---|---|
-| `service-over-cap` | `backend stores the service's payloads but does not track the service, because the tenant's plan tracks no more services` | The tenant already has as many tracked services as its plan allows, and this service is not one of them. Otherlode keeps what the service sends and makes no findings for it. The plan and the services it tracks are set in Otherlode, not in the collector, so changing a collector setting does not clear the line. Otherlode's [scope](/docs/server/scope) page says how a service gets tracked. |
-| `environment-not-tracked` | `backend stores the environment's payloads but does not track the environment, because the service already watches as many environments as its cap allows` | The service already has as many tracked environments as its cap allows, and this payload's environment is not one of them. Otherlode keeps what that environment sends and makes no findings for it. Otherlode's [scope](/docs/server/scope) page says how an environment gets tracked. |
+| `service-over-cap` | `backend stores the service's payloads but does not track the service, because the tenant's plan tracks no more services` | Your plan [tracks a fixed number of services](/docs/server/scope#your-plan-tracks-a-fixed-number-of-services), and this one is over it. |
+| `environment-not-tracked` | `backend stores the environment's payloads but does not track the environment, because the service already watches as many environments as its cap allows` | The service already has [as many tracked environments as it can](/docs/server/scope#a-service-watches-at-most-10-environments), and this payload's isn't one of them. |
+| Any other | `backend sent a notice this collector does not know` | Otherlode is newer than the collector. Run the latest collector to see what it means. |
 
-A notice that this collector does not know logs this line instead:
+The linked pages say how to get the service or environment tracked. A common cause of both is a name that changes at every start, such as one built from a pod name.
 
-```text
-{"time":"2026-10-29T08:28:43.069Z","level":"WARN","msg":"backend sent a notice this collector does not know","notice":"quota-soon","namespace":"","service":"checkout"}
-```
-
-The `notice` field shows the value when it is 1 to 64 lowercase letters and hyphens. Any other value shows as `"notice":"unknown"`. The counter labels both as `unknown`. Run the latest collector image, because a newer Otherlode can send a notice that an older collector has no name for.
-
-None of these lines means Otherlode failed to store a payload. `otherlode_collector_forward_failed_total` does not change. [Health checks, metrics and logs](monitoring) lists the counter.
+The collector logs each notice at most once an hour for each service, so the line comes back while the state lasts. `otherlode_collector_forward_notices_total` counts every one. The payload was stored, so `otherlode_collector_forward_failed_total` doesn't change.
 
 ## The collector warns that it dropped fields it does not know
 
@@ -322,71 +311,45 @@ None of these lines means Otherlode failed to store a payload. `otherlode_collec
 {"time":"...","level":"WARN","msg":"dropped fields this collector does not know; its bindings are older than the agent's, so the server withholds findings from this run; upgrade to the latest collector","namespace":"...","service":"...","instance":"...","run":"...","agent_version":"...","payload":"..."}
 ```
 
-It appears once for each run, and only while blanking is on. The agent sent a field that this collector release predates. While blanking is on, the collector removes fields it does not know and marks the run with `fields_stripped`. The line says Otherlode then withholds findings for that run.
+The agent is newer than the collector, and redaction is on. The collector [drops what it doesn't know](redaction#fields-the-collector-does-not-know), since it can't tell whether that holds a string literal, and Otherlode then makes no claim from the run.
 
-Run the latest collector image. Pull the new tag and restart. [Blank out string literals](redaction) explains the stripping and the mark. The counter `otherlode_collector_fields_stripped_total` counts affected payloads.
+Run the latest collector, and then restart the services, because the mark stays on a run. The line appears once for each run, and `otherlode_collector_fields_stripped_total` counts the payloads.
 
 ## Branch history starts over or splits in two
 
-Otherlode shows every branch and site of a service as new, or keeps two histories for one branch. While blanking is on, the collector replaces each branch key and site key with an HMAC under its secret. A key changes when the secret changes.
+With redaction on, the keys that identify your branches depend on the redaction secret.
 
-- Every branch looks new after you turn blanking on or change the secret. This is expected. The history under the old keys stops, and no setting carries it over.
-- One branch has two histories, or the history changes between environments. Two collectors of the tenant use different secrets, or one has blanking off. Compare the `secret_fingerprint` in each collector's startup line. Give every collector the same secret, including the one your test runs report through.
-
-[Replace branch and site keys](redaction#replace-branch-and-site-keys) explains why.
+- **Every branch looks new.** Someone turned redaction on or off, or changed the secret. That [starts new history](redaction#changing-the-secret-starts-new-history), and nothing carries the old one over.
+- **One branch has two histories.** Two of your collectors have different secrets, or one has redaction off. Compare the `secret_fingerprint` that each logs at startup, and give [every collector the same secret](redaction#use-one-secret-for-every-collector-of-a-tenant), including the one that your test runs report through.
 
 ## A token rotation has not taken effect
 
-The collector re-reads a token file every 30 seconds. A change logs an `INFO` line, and the next request uses the new value.
+The collector reads a token file again every 30 seconds. Look in its log for one of these lines. `file` is `auth` for the agent tokens and `forward` for the forward key.
 
 ```text
 {"time":"2026-10-10T09:30:02.1Z","level":"INFO","msg":"token file changed","file":"auth","tokens":2}
-```
-
-The `file` field is `auth` for the agent token file and `forward` for the key file. The `tokens` field gives how many tokens the file holds, never the tokens themselves.
-
-If the read fails, the collector keeps the last good value and logs a `WARN` line every 30 seconds until it recovers.
-
-```text
 {"time":"2026-10-10T09:30:32.1Z","level":"WARN","msg":"token file re-read failed; keeping the last good value","file":"auth","error":"/run/secrets/agent-tokens: no token found"}
 ```
 
-Each failure adds to `otherlode_collector_token_reload_failures_total{file="auth"}` or `{file="forward"}`. The `error` field uses the same texts as the startup table. Typical causes are a file replaced with an empty one, a forward key file with two keys, and a key with a control character. When the file is good again, the collector logs `token file re-read recovered`.
-
-If neither line appears after a minute, the collector read the same content again. Check these in order.
-
-- The token came from `OTHERLODE_COLLECTOR_AUTH_TOKEN` or `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN`. The collector reads a variable once at startup, so restart it.
-- The file is a Kubernetes secret mounted with `subPath`, which never updates, or a single bind-mounted file that a rename replaced. Mount the directory instead.
-- The new content is the old content.
-
-[Set and rotate tokens](tokens) describes how each kind of mount behaves and the order to rotate in.
+- **`token file changed`**: the collector uses the new content from the next request on.
+- **`token file re-read failed`**: the collector still uses the old tokens, and repeats the line every 30 seconds. `error` has the same text as [at startup](#a-token-key-or-secret-file-is-not-usable). Once the file is good again, the collector logs `token file re-read recovered`.
+- **Neither, after a minute**: the collector doesn't see a change. Either you set the token in a variable, which needs a restart, or [the mount doesn't pass the change on](tokens#change-a-mounted-secret), as with a Kubernetes `subPath` or a single mounted file that was renamed over.
 
 ## All agents share one rate limit behind a proxy
 
-Behind a reverse proxy or load balancer, every request arrives from the proxy's address. The collector gives that address one bucket, so agents that never exceed the limit alone get `429` together.
-
-Set `OTHERLODE_COLLECTOR_CLIENT_IP_HEADER` to the header your proxy writes, such as `X-Forwarded-For`. The collector reads the last entry of that header. Set it only when the collector is reachable solely through that proxy, since a client that reaches the collector directly could pick its own bucket. [Rate and memory limits](limits) covers the header, the IPv6 prefix and the tracked-client cap.
+Agents that send little get a `429` together. Behind a proxy or load balancer, every request comes from the proxy's address, so they all count against one limit. Set `OTHERLODE_COLLECTOR_CLIENT_IP_HEADER` to the header that your proxy writes, but read [Behind a proxy](limits#behind-a-proxy) first, because it isn't safe on a collector that clients can also reach directly.
 
 ## The healthcheck fails
 
-The image runs `otherlode-collector healthcheck` every 10 seconds, with a 3 second timeout, a 10 second start period and 3 retries. It sends one `GET /healthz` and waits up to 2 seconds. It exits with code 0 on a 200, with code 1 on any failure and with code 2 on an unknown argument. It prints the failure to standard error, so the text shows in `docker inspect`.
+The image checks itself with [`otherlode-collector healthcheck`](monitoring#check-health). `docker inspect` shows its output:
 
 | Output | Cause and fix |
 |---|---|
-| `healthz: Get "http://127.0.0.1:4319/healthz": dial tcp 127.0.0.1:4319: connect: connection refused` | Nothing listens on that address. The collector is down or still starting, or it failed to start. Read its log. |
-| `healthz: 503 Service Unavailable` | Another service answered on that port. The collector itself always answers `/healthz` with a 200. |
-| `healthz url: address bad: missing port in address` | `OTHERLODE_COLLECTOR_ADDR` has no port in the environment where the probe runs. |
-| `usage: otherlode-collector [healthcheck]` | The probe command has an extra or misspelled argument. |
+| `healthz: Get "http://127.0.0.1:4319/healthz": dial tcp 127.0.0.1:4319: connect: connection refused` | The collector is still starting, or it stopped. Read its log. If it runs on another address, set the same `OTHERLODE_COLLECTOR_ADDR` for the check. |
+| `healthz: 503 Service Unavailable` | Another program answered on that port. The collector only ever answers `200` here. |
+| `healthz url: address collector: missing port in address` | `OTHERLODE_COLLECTOR_ADDR` has no port. |
+| `usage: otherlode-collector [healthcheck]` | The command has a misspelled or extra argument. |
 
-The probe reads `OTHERLODE_COLLECTOR_ADDR` and checks that address. For an empty or unspecified host, such as `:4319` or `0.0.0.0:4319`, the probe checks `127.0.0.1`. A probe that runs where the variable is unset checks `:4319`, so set it for the probe as well as for the collector. The probe never uses a proxy, so `HTTPS_PROXY` cannot capture it. [Health checks, metrics and logs](monitoring) covers `/healthz`.
+## Other pages
 
-## Related pages
-
-- [Deploy the collector](deploy) for the first start and the listen address.
-- [Configuration](configuration) for every setting and what an invalid value does.
-- [Set and rotate tokens](tokens) for token lists, files and mounts.
-- [Blank out string literals](redaction) for the redaction settings, the secret and the header.
-- [Forwarding](forwarding) for the forward, its time limits and shutdown.
-- [Rate and memory limits](limits) for the limits behind 413, 429 and the busy 503.
-- [Health checks, metrics and logs](monitoring) for the counters and what to alert on.
-- [Troubleshooting the agent](/docs/agent/troubleshooting) and [troubleshooting Otherlode](/docs/server/troubleshooting) for the other two ends.
+If the collector's log shows nothing wrong, the cause may be at one of the other ends. See [troubleshooting the agent](/docs/agent/troubleshooting) and [troubleshooting Otherlode](/docs/server/troubleshooting).
