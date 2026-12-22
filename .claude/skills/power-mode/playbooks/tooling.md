@@ -15,8 +15,7 @@ them.**
 4. A hook that misfires on ordinary commands gets fixed or removed, not
    worked around.
 5. A hook or script goes through the review loop. Skill and command prose
-   doesn't, unless Luke asks for a review. Run `unslop` over agent-facing
-   prose.
+   doesn't, unless Luke asks for a review.
 6. Commit and push to every repo that carries the copy. Wrap-up.
 
 **Reply:** what changed in which repos, and what the next session will now

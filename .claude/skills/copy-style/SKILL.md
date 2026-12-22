@@ -1,31 +1,40 @@
 ---
 name: copy-style
-description: "Voice and style for customer-facing copy: web UI strings, customer docs, otherlode.dev site pages, marketing and early-access emails. Use when writing or reviewing any of it. The unslop skill applies first."
+description: "What customer-facing copy must not say, and where each kind lives: web UI strings, customer docs, otherlode.dev pages and emails. Use when writing or reviewing any of it. The unslop skill applies too."
 ---
 
 # Copy style
 
-Customer-facing writing has a voice of its own on top of the plain-writing baseline. Apply `unslop` first, since it covers all writing. Then follow the guide for the kind of copy you're writing. Then check the result against the commitments in the repo's `CLAUDE.md`, which the guides point to and don't repeat.
+`unslop` applies to all of this. These are the limits on top of it.
 
-| Kind of writing | Where it lives | Guide |
-| --- | --- | --- |
-| Web UI strings | `otherlode-server/web/src` | `ui.md` |
-| Customer docs | `docs/site/` in `otherlode-agent`, `otherlode-collector` and `otherlode-server`, and `src/content/docs/start/` in `otherlode.dev` | `docs.md` |
-| Site pages, marketing and emails | `otherlode.dev/src/pages`, `otherlode.dev/src/components`, early-access emails, anything that sells the product | `marketing.md` |
-| Replies, ADRs, commit messages, `STATUS.md` | Anywhere | `unslop` alone, plus `technical-writing` for ADRs and READMEs |
-| Code comments and doc comments | Source files | `unslop`, then the comment rule in the repo's `CLAUDE.md`, which says where a comment is allowed and how long it may be |
+**All customer copy**
 
-The `agent/`, `collector/` and `server/` folders under `otherlode.dev/src/content/docs/` are copies, so edit the source repo's `docs/site/`. A copy and style pass leaves `src/pages/privacy.md` alone.
+- No claim that isn't true of the shipped product today. Check it against the code.
+- No American spelling in prose. Identifiers keep their own, such as `never-initialized`.
+- No second name for a thing the product or `CONTEXT.md` already names.
 
-## Voice shared by every guide
+**Docs** (`docs/site/` in each repo; `src/content/docs/start/` in otherlode.dev)
 
-- **Contractions, by judgement.** Use them where a sentence reads more comfortably, and the full form where it reads stiff or needs emphasis.
-- **Sentence-case headings.** "What it finds", not "What It Finds".
-- **The codebase's own names.** Use the terms in `CONTEXT.md` and the names the product shows, and call each thing by one name.
-- **British spelling in prose.** "Colour", "initialised" and "licence", as the site and docs spell them. Identifiers keep their own spelling, such as the `never-initialized` route.
+- No layout, and nothing the screen already shows.
+- No design history, reasons for a decision or status of work.
+- No account of another component, unless the reader can't use this one without it. Link to its page.
+- No link to a private repo.
+- No renamed page. The file name is its URL.
+- No `<script>`, `<style>` or `style=`; the site build fails on them.
+- No edit to `agent/`, `collector/`, `go/` or `server/` under otherlode.dev, except to fix a release's copy that is wrong about that release. The next sync replaces the rest.
 
-## Check the copy
+**Web UI** (`otherlode-server/web/src`)
 
-1. Read it aloud once. Rewrite any sentence you stumble on.
-2. Check every claim against the code, since a sentence must be true of the shipped product.
-3. Run `unslop` over everything you wrote.
+- No string that explains how the product works. The docs do that. A finding page's one-line definition, a status tooltip and a setting's second line may each say one fact.
+- No caution, banner or advice on how to fix something. Link the docs page.
+- No "Please", "Oops" or "Something went wrong". Say what failed.
+- No label the browser makes up. It shows the names the server sends, joined with fixed words.
+
+**Marketing** (otherlode.dev pages, emails)
+
+- Never "safe to remove" or "safe to delete". The product says what it saw.
+- Never that it finds vulnerabilities, or that a CVE in an unloaded library can't be exploited.
+- No count of CVEs removed or hours saved until a customer has measured one.
+- No price until `STATUS.md` in otherlode-server stops calling the figures starting figures.
+- No planned feature, invented number, customer or testimonial.
+- No style pass over `src/pages/privacy.md`. Every sentence there is a commitment.

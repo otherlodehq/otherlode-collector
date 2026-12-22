@@ -135,10 +135,8 @@ Read the subagent's deviations and flagged doubts with particular care.
 They are the places it was unsure, and in practice they are where the
 review finds something.
 
-Run the `unslop` skill's checks over every comment and KDoc the chunk
-added: stock words, em dashes, sentences restating the code, time-relative
-wording. Delete every comment that the comment rule in the repo's
-`CLAUDE.md` does not allow.
+Check every comment and KDoc the chunk added against `unslop`, and delete
+every one that the comment rule in the repo's `CLAUDE.md` does not allow.
 
 ## 4. Fix every finding that holds, regardless of size
 

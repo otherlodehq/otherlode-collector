@@ -27,7 +27,6 @@ repo carries all of them), then `~/.claude/`.
 | `/deep-review` | `commands/deep-review.md` |
 | `/nightwork` | `skills/nightwork/SKILL.md` |
 | `unslop` | `skills/unslop/SKILL.md` |
-| `technical-writing` | `skills/technical-writing/SKILL.md` |
 | `copy-style` | `skills/copy-style/SKILL.md` |
 | `verify-ui` | `skills/verify-ui/SKILL.md` (server repo) |
 
@@ -141,8 +140,8 @@ asks for a review. That covers docs, customer copy, skills, commands,
 ADRs, `CONTEXT.md`, `STATUS.md`, `CLAUDE.md` and READMEs. When a change
 has code and prose together, such as a feature and its docs page or its
 UI strings, the prose goes to the code's reviewer in the same diff. This session
-writes prose itself, checks every claim in it against the code and runs
-`unslop` over it.
+writes prose itself, and checks every claim in it against the code and the
+text against `unslop`.
 A code edit with no behaviour in it, such as a typo in a string or a
 rename inside one file, skips the loop too.
 
@@ -251,11 +250,8 @@ he asks.
   on with the main task.
 - When you offer work and he has not taken it, keep it in the run log or
   STATUS so "do that one" still resolves later.
-- Run `unslop` over the reply as you write it, and over every comment,
-  doc, ADR and piece of copy you touched. Replies, comments, ADRs and
-  commits follow `unslop`, plus `technical-writing` for ADRs and commits,
-  and never load `copy-style`. Customer-facing copy also loads
-  `copy-style` and follows the guide its table names.
+- `unslop` applies to replies and to everything you write. `copy-style`
+  applies to customer-facing copy only.
 - Write a code comment only when the repo's `CLAUDE.md` comment rule
   allows it. Delete the rest.
 

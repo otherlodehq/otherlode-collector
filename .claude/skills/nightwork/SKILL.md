@@ -163,8 +163,7 @@ rather than on the brief.
 ## 6. Write the report
 
 When the landing order is done, or every remaining chunk is parked, write
-the report. Read the `unslop` skill and apply it to the whole report before
-showing it. Write for someone who was asleep: every item says what happened
+the report, and check it against `unslop`. Write for someone who was asleep: every item says what happened
 and where to look, with real commit hashes, file paths and branch names.
 
 Use these sections, in this order, and leave out any that is empty:

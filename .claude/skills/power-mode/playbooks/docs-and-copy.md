@@ -9,13 +9,10 @@
    When the code is wrong rather than the page, route it to Bug fix. If
    the right behaviour is a design change, grill it per Design.
 2. Write the change yourself, since prose skips the review loop unless
-   Luke asks for one. Commit it once it follows its guide, and list it in
-   the reply.
-3. Load `copy-style` and follow the guide its table names for the kind of
-   copy. A README follows `technical-writing`. For docs, also follow the
-   page format in the repo's `docs/site/README.md`, or otherlode.dev's
-   `README.md` for `start/` pages. Run `unslop` over everything you wrote,
-   not only part of it.
+   Luke asks for one. Commit it once it's checked, and list it in the reply.
+3. Check it against `unslop`, and customer copy against `copy-style`. The
+   page format for docs is in the repo's `docs/site/README.md`, or
+   otherlode.dev's `README.md` for `start/` pages.
 4. Leave out instructions a reader at that level already knows.
 5. Keep doc links pointing at public repos. A private repo's path 404s for a
    customer.
