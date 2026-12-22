@@ -25,6 +25,12 @@ set_version() { # version
   git add "$VERSION_FILE"
 }
 
+stale_examples() { # last_version file...
+  local last=${1//./\\.}
+  shift
+  grep -nE "(otherlode-collector[:@]v?|refs/tags/v|\"version\":\")$last($|[^0-9.]|\\.($|[^0-9]))" "$@" || [ $? -eq 1 ]
+}
+
 main() {
   local version='' dry_run=0 arg
   for arg in "$@"; do
@@ -72,6 +78,12 @@ main() {
   local section
   section=$(scripts/changelog-section.sh "$version")
   [[ "$section" =~ [^[:space:]] ]] || die "CHANGELOG.md has no non-empty '## [$version]' section"
+  local stale
+  if [ -n "$last" ]; then
+    stale=$(stale_examples "${last#v}" README.md docs/site/*.md) || die "cannot search the docs for old versions"
+    [ -z "$stale" ] || die "these examples name ${last#v}; set them to $version first:
+$stale"
+  fi
 
   go build ./... || die "the module does not build at HEAD"
 
