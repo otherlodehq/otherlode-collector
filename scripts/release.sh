@@ -105,7 +105,10 @@ EOT
   set_version "$next"
   git commit --quiet -m "Begin ${next%-SNAPSHOT}"
   if ! git push --atomic origin master "$tag"; then
-    if [ -n "$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null)" ]; then
+    local on_origin
+    on_origin=$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null) ||
+      die "the push reported a failure and origin can't be reached, so $tag may be there. Do not reset. When origin answers, run git ls-remote --tags origin $tag: if it prints nothing, undo with git tag -d $tag && git reset --hard origin/master; if it prints the tag, run git push --atomic gitlab master $tag"
+    if [ -n "$on_origin" ]; then
       die "the push reported a failure but $tag is on origin, so it went through: check the release workflow, then run git push --atomic gitlab master $tag, and do not reset"
     fi
     die "the push failed and $tag is not on origin. To undo locally: git tag -d $tag && git reset --hard origin/master"
