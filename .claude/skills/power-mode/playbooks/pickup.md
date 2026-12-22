@@ -6,8 +6,8 @@
    all). Do not widen it.
 2. For a short list, read it here. For a long STATUS, fan out one subagent
    per disjoint line range. Each reports, per `###` entry, the title and
-   line, a verdict of CLOSE, PARTLY or OPEN, the evidence (commit, file or
-   ADR), and the still-open sentences quoted verbatim.
+   line, a verdict of CLOSE, PARTLY or OPEN, the evidence (commit or
+   file), and the still-open sentences quoted verbatim.
 3. Present the result grouped as: close now, close after moving a leftover,
    keep open, and found but missing from STATUS. Recommend one item to do
    next and why. Edit nothing yet.

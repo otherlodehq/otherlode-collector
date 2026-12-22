@@ -2,7 +2,7 @@
 
 **Luke owns the decisions. You own the facts and the recommendations.**
 
-1. Pull every repo. Read `CONTEXT.md`, the ADRs and STATUS for the area.
+1. Pull every repo. Read `CONTEXT.md` and STATUS for the area.
    Launch background subagents for any fact the questions depend on.
 2. Run the grilling skill (with domain-modeling for `/grill-with-docs`).
    Put to Luke only the questions the Principles leave to him: hard to
@@ -19,7 +19,8 @@
 5. Commit glossary terms as they settle.
 6. When the frontier is empty, show a table of what was agreed and where
    each part gets written, per repo. Wait for Luke to confirm.
-7. Write the ADRs, the `CONTEXT.md` terms and the landing order in STATUS.
+7. Write the `CONTEXT.md` terms, and the decisions and landing order in
+   STATUS.
    Commit and push them as chunk zero.
 8. Ask whether to build now, attended, or as `/nightwork`.
 

@@ -16,8 +16,8 @@
    Then commit the fix on top.
 5. Run the full build and the original repro. Paste failing-then-passing
    output.
-6. When a fix changes behaviour a design decided, check the ADR first. If
-   they conflict, the fix is a design change, so grill it per Design.
+6. When a fix changes behaviour that a test or a doc states on purpose,
+   it is a design change, so grill it per Design.
 7. Wrap-up.
 
 **Reply:** what broke, the root cause with `file:line`, the fix, and the

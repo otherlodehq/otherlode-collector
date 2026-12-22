@@ -42,8 +42,8 @@ Each one comes from something Luke asked for or corrected more than once.
   Under `/nightwork`, park it for the report instead, since Luke is not
   there to answer. Any other design call is yours when it stays inside the
   brief's scope, agrees with its decisions and has a reason the brief or
-  the codebase supports. Decide it, record it in the ADR with the option
-  you rejected, and report it. If you catch yourself editing source on a
+  the codebase supports. Decide it, give the reason in the commit
+  message, and report it. If you catch yourself editing source on a
   call that's Luke's and still open, stop and grill.
 - **Settle it by running it.** Before you put a question to Luke, classify
   it. If running something can answer it (behaviour, timing, cost, output,
@@ -75,12 +75,14 @@ Each one comes from something Luke asked for or corrected more than once.
   code by eye and pin it with a failing test. Read the library source rather
   than quoting it from memory. Run the real thing: the demo, the stack, the
   downloaded release, the screenshot.
-- **Write it where the next session finds it.** Decisions go in ADRs, terms
-  in `CONTEXT.md`, open work in STATUS, the status file the repo's
-  `CLAUDE.md` names. The agent, collector and Go repos keep theirs in
-  `otherlode-server`, since they are or will be public; never add one to
-  a public repo. STATUS holds only open work, since ADRs and git record
-  what is done. Nothing that matters stays only in chat.
+- **Write it where the next session finds it.** A decision and its
+  reason go in the commit message that builds it, and terms go in
+  `CONTEXT.md`. Open work goes in STATUS, with what is decided about it.
+  STATUS is the status file the repo's `CLAUDE.md` names. The agent,
+  collector and Go repos keep theirs in `otherlode-server`, since they are
+  or will be public; never add one to a public repo. It holds only open
+  work, since git records what is done. Nothing that matters stays only
+  in chat.
 
 ## Autonomy
 
@@ -88,7 +90,7 @@ Each one comes from something Luke asked for or corrected more than once.
 while the project has not released. After its first release, work on a
 branch and ask how Luke wants it landed. Launch the next chunk. Land
 copy of any kind that follows `copy-style`, and list it in the reply. Fix every
-review finding that holds, regardless of size. Keep STATUS, ADRs and `CONTEXT.md`
+review finding that holds, regardless of size. Keep STATUS and `CONTEXT.md`
 current. Run and stop the dev stack. Fix CI. Pick the "(Recommended)"
 option on a reversible call and report it.
 
@@ -137,7 +139,7 @@ definition: `/chunked-build`, `/deep-review` and nightwork point here.
 migrations, build and CI config, hooks and scripts, so anything that
 changes what runs or what a test pins. Prose skips the loop unless Luke
 asks for a review. That covers docs, customer copy, skills, commands,
-ADRs, `CONTEXT.md`, `STATUS.md`, `CLAUDE.md` and READMEs. When a change
+`CONTEXT.md`, `STATUS.md`, `CLAUDE.md` and READMEs. When a change
 has code and prose together, such as a feature and its docs page or its
 UI strings, the prose goes to the code's reviewer in the same diff. This session
 writes prose itself, and checks every claim in it against the code and the
@@ -168,7 +170,7 @@ rename inside one file, skips the loop too.
    then put it in one bucket with a one-line reason. A finding's evidence
    is the file and line plus one of these: the input or call path that
    triggers it, a test that fails, or the written rule it breaks (a
-   `CLAUDE.md` rule, an ADR, a boundary no test pins).
+   `CLAUDE.md` rule, a boundary no test pins).
    - **Fix.** The evidence holds, in code the change wrote or newly
      reaches. Fix it whatever its size.
    - **Follow-up.** The defect is real but was there before the change,
@@ -192,7 +194,7 @@ rename inside one file, skips the loop too.
    - Small fixes only: this session re-reads them.
    - A big fix (it changes a rule, touches several files or adds tests of
      its own): a fresh reviewer verifies the batch. Its brief is the facts
-     already verified, the design or ADR the change follows, the finding
+     already verified, the design the change follows, the finding
      list and the fix diff (`git diff` plus the change's new untracked
      files), with "edit nothing" and "do not commit". It answers two
      questions: is each finding fixed, and did a fix break the code it
@@ -241,7 +243,7 @@ he asks.
   in each repo, what is only local, what waits on Luke.
 - Plain sentences, each as long as its thought. No em dashes. Bold lead-ins only where they
   start a new fact. Numbers go in tables.
-- Every claim carries its evidence: a commit hash, `file:line` or ADR.
+- Every claim carries its evidence: a commit hash or `file:line`.
   Label a guess as a guess.
 - Give a recommendation with its reason, never only a list of options.
 - When he quotes a passage and adds a question, answer about that passage

@@ -43,8 +43,8 @@ landing order says what comes next.
 ## 0. Preconditions
 
 Do not start a chunk until the design behind it is settled and written
-down: a grilling session has emptied its frontier, the decision is in an
-ADR, the terms are in `CONTEXT.md`, and the project's design notes carry
+down: a grilling session has emptied its frontier, the terms are
+in `CONTEXT.md`, and the project's status file carries the decisions and
 the landing order. If any of those is missing, stop and say which. A brief
 written against an open question produces a chunk that has to be redone.
 
@@ -54,7 +54,7 @@ A brief is a file in the job's temp directory, one per chunk, and the same
 text goes to the subagent verbatim. It states:
 
 - **Where and how.** Repo path, the worktree to work in (step 2), "do
-  not commit", and which sections of the design notes and which ADRs to read first.
+  not commit", and which sections of the design notes to read first.
   Point at the previous chunk's commit when the current shape of a file
   matters.
 - **Behaviour to add.** What the code must do, in terms of the project's
@@ -75,7 +75,7 @@ text goes to the subagent verbatim. It states:
   alone. A fixture without them hides exactly the events the list
   misses.
 - **Do not.** Scope that belongs to a later chunk, files it must not touch
-  (glossary, ADRs, design notes), and the project's comment and formatting
+  (glossary, design notes), and the project's comment and formatting
   rules.
 - **Report back.** Files changed with a reason each, exact test names, the
   build result, and any deviation from the brief with the reason.
@@ -143,7 +143,7 @@ every one that the comment rule in the repo's `CLAUDE.md` does not allow.
 The main session decides who writes the fixes. A test that pins a boundary
 the chunk left unpinned counts as a finding.
 
-Brief the full reviewer with the settled design, the ADRs, the facts
+Brief the full reviewer with the settled design, the facts
 already verified, and the chunk's uncommitted diff (`git diff HEAD --
 <paths>` plus the chunk's untracked files, in every repo the chunk
 touched). Ask for findings only, each with its evidence as the review

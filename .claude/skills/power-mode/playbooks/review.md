@@ -10,7 +10,7 @@
    failing repro test. Luke expects fixes, not only a report. Ask before a
    large refactor. When a finding's fix is a design change, grill it per Design
    before fixing it.
-4. Check the fixes against `CLAUDE.md`, the ADRs and the invariants.
+4. Check the fixes against `CLAUDE.md` and its invariants.
 5. Commit each separate fix on its own unless Luke asks for one commit.
 6. Wrap-up.
 

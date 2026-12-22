@@ -36,7 +36,7 @@ inspection, and the report must say which ones did.
 Read every main source file in scope in full, not a sample. Then read the
 build scripts, the wire schema or public contracts, the test scaffolding
 (test names and fixture shapes, not every assertion), and any design notes
-the repo keeps (CLAUDE.md, ADRs, CONTEXT.md). Keep a running candidate list
+the repo keeps (CLAUDE.md, CONTEXT.md). Keep a running candidate list
 as you go: one line per suspicion, with the file and the reason.
 
 ## 2. Verify each candidate, both ways
@@ -95,8 +95,8 @@ repo's `CLAUDE.md` does not allow. Fix what you find in the files you are
 already in; list the rest.
 
 Check user-facing docs against the code: an options table that misses an
-option the parser accepts, a README command that no longer exists, an ADR
-claim the code contradicts.
+option the parser accepts, a README command that no longer exists, a claim
+the code contradicts.
 
 ## 5. Quality-of-life and smells
 

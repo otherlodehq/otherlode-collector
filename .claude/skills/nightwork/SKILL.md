@@ -33,8 +33,8 @@ Start only when one of these holds:
   of chunks.
 
 Then check the brief the way `/chunked-build` step 0 checks a design: the
-decisions are written where the project keeps them (ADRs, `CONTEXT.md`, the
-design notes), and each chunk in the landing order can be briefed without a
+decisions are written where the project keeps them (`CONTEXT.md`, the
+status file, the design notes), and each chunk in the landing order can be briefed without a
 decision the brief did not make.
 
 If the check fails, do not start any work. Name what is missing and suggest
@@ -42,7 +42,7 @@ If the check fails, do not start any work. Name what is missing and suggest
 for a whole night.
 
 If the grilling happened in this session but its decisions are not written
-down yet, write them first (ADR, `CONTEXT.md`, landing order), commit, and
+down yet, write them first (`CONTEXT.md`, the status file, landing order), commit, and
 treat that commit as chunk zero.
 
 ## 2. Ask how to commit, then start
@@ -97,8 +97,7 @@ when every one of these is true:
   migration or release depends on it.
 - You can name a reason that the brief or the codebase supports.
 
-Record the decision where the project records decisions (the ADR, the status
-log), and in the run log with the reason and the option you rejected.
+Record the decision in the commit message, and in the run log with the reason and the option you rejected.
 
 A fork that changes what a claim says or when it is shown goes into the next
 brief as a test that would show the false claim, to be written before the
@@ -148,7 +147,7 @@ test pins, why it fails, the evidence, and which of these three cases it is.
 2. **The test pinned the wrong behaviour all along.** Rewrite it to pin the
    right behaviour, or delete it when there is no right behaviour to pin. The
    evidence is a source that says what the right behaviour is: the design
-   notes, an ADR, a spec, or the library or framework source. The test's own
+   notes, a spec, or the library or framework source. The test's own
    name or comment is not evidence.
 3. **The code is wrong.** Neither of the above holds, so the failure is a
    finding. Fix the code, or park the chunk.

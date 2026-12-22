@@ -11,7 +11,7 @@ Luke as an opinion.**
 4. Observe the answer: a timing, an output, a screenshot. The observation
    is the result.
 5. Act on it. If it settles a call that's yours under the Principles,
-   decide it and record it in the ADR with what the prototype showed. If
+   decide it and report it with what the prototype showed. If
    the call is still Luke's, put the evidence in the grill round with your
    recommendation.
 6. Delete the throwaway, or say where it is. It never lands as it is.
