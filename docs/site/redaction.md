@@ -1,49 +1,41 @@
 ---
 title: Blank out string literals
-description: What the collector blanks in branch conditions and case labels, the two settings that turn blanking on, with pattern examples, the secret that re-keys branch and site keys, the case keys it clears, the header it sends upstream, the unknown fields it drops while blanking is on, and the counters and logs that show it working.
+description: Turn on redaction in the collector so that the string literals in your conditions never leave your network, choose which ones to blank, set the secret it needs, and see what redaction doesn't hide.
 order: 60
 ---
 
-A branch condition can hold text from your code, such as `"ENABLE_LEGACY_DISCOUNT"` in an environment lookup, or a hard-coded key your code compares against input. The agent sends it as it is. The collector can replace that text with `…` before any payload leaves your network. Blanking is off until you set one of two environment variables. Blanking also needs a secret, which the collector uses to replace the agent's branch and site keys. See [replace branch and site keys](#replace-branch-and-site-keys).
+The agent describes each condition in your code, and that description can hold text from your source. For `if (System.getenv("ENABLE_LEGACY_DISCOUNT") != null)` it sends `ENABLE_LEGACY_DISCOUNT`. A password or key that your code compares input against is sent the same way.
 
-Blanking happens only in the collector. The agent has no such setting, so an agent that posts straight to a backend sends literals and keys as they are.
+With redaction on, the collector replaces that text with `…` before the payload leaves your network. It also replaces the keys that identify branches, because someone could use them to work out the text.
 
-## What the collector blanks
+Redaction covers strings only. Numbers and characters in a condition, such as the `4242` in `pin == 4242`, are still sent. [What redaction does not hide](#what-redaction-does-not-hide) has the full list.
 
-A string literal part is a piece of a branch condition that holds a string constant from your class files, or the label of a `when` or `switch` case on a string. [What the agent sends](/docs/agent/data-sent#condition-text-and-string-literals) describes what the agent puts in one.
+Redaction is off by default, and only the collector can do it. An agent that sends straight to Otherlode sends every literal and key as it is.
 
-The collector looks at the condition parts in two places, in every branch site of the manifest and of the static baseline:
+## Turn redaction on
 
-- The condition of the branch site.
-- The case label of each outcome of the site.
-
-The collector blanks a part when its kind is neither code nor placeholder and the settings select it. A part of a kind the collector does not recognise counts as a literal, so the same settings blank it. The part keeps its kind, and its text becomes `…`.
-
-The class listing holds class names and the include and exclude rules. The collector keeps both as they arrive, as it keeps class names everywhere else.
-
-Class, method, parameter and file names, line numbers, route templates and library paths pass through as they arrive. So does the application's SBOM: each component's group, name, version and scope, where the agent found the SBOM, and why it could not read one. A condition's code parts stay readable, so a blanked condition still shows its shape.
-
-## Choose what to blank
-
-The collector blanks a literal when it matches a pattern in `OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES`, or when `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS` is true. The collector reads both once at startup. Blanking is on when at least one pattern is set or when `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS` is true. While blanking is on, the collector also needs `OTHERLODE_COLLECTOR_REDACT_SECRET` or `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE`, or it does not start.
-
-| Variable | Default | Accepted values | Effect |
-|---|---|---|---|
-| `OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES` | unset | One regular expression per line, in Go syntax | Blanks each literal that a pattern matches |
-| `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS` | unset (off) | `1`, `t`, `T`, `TRUE`, `true`, `True`, `0`, `f`, `F`, `FALSE`, `false`, `False` | `true` blanks every literal |
-
-### Blank every literal
+You need to set two things: which literals to blank, and a secret. This blanks every literal:
 
 ```bash
 OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS=true
 OTHERLODE_COLLECTOR_REDACT_SECRET_FILE=/run/secrets/otherlode-redact-secret
 ```
 
-Use this when you do not want to judge which literals are safe to send.
+Turn it on before your agents first report, if you can. Turning it on later has two costs:
 
-### Blank literals that match a pattern
+- Otherlode treats every branch as new. See [Changing the secret starts new history](#changing-the-secret-starts-new-history).
+- What Otherlode already stores stays as it arrived. See [Data already stored stays as it is](/docs/server/require-redaction#data-already-stored-stays-as-it-is).
 
-Put one pattern on each line. Patterns use [Go regular expression syntax](https://pkg.go.dev/regexp/syntax). A pattern matches anywhere in the literal's text unless you anchor it with `^` or `$`. The collector tests each pattern against one literal at a time, and the text is the string without quotes. The collector skips blank lines and uses any other line as written, so spaces at its start or end belong to the pattern.
+### Choose what to blank
+
+| Variable | Default | Effect |
+|---|---|---|
+| `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS` | unset (off) | `true` blanks every string literal. `1`, `t`, `T`, `TRUE` and `True` mean the same. `false`, `0`, `f`, `F`, `FALSE` and `False` mean off. |
+| `OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES` | unset | One regular expression per line. Blanks each literal that any of them matches. |
+
+Either one turns redaction on. The collector reads them at startup. Blank every literal unless you need to read some of them in Otherlode, since a pattern hides only what you thought of.
+
+Patterns use [Go regular expression syntax](https://pkg.go.dev/regexp/syntax). The collector tests each literal separately, without its quotes. A pattern can match any part of the literal unless you anchor it with `^` or `$`.
 
 ```bash
 OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES='^sk_live_
@@ -51,152 +43,136 @@ OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES='^sk_live_
 ^[0-9]{4}$'
 ```
 
-These three patterns blank a literal that starts with `sk_live_`, a literal that contains `password` in any case, and a literal of exactly four digits. The collector sends a literal that matches no pattern as it is.
-
-### Startup errors
-
-A value the collector cannot use stops startup with exit code 1. A typo cannot leave blanking off. The error is one JSON log line, and its `msg` field holds the text.
-
-The error for a pattern that does not compile names its line number, counted from 1 with blank lines included:
-
-```text
-OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 3: error parsing regexp: missing closing ): `(oops`
-```
-
-A value that is not a boolean:
-
-```text
-OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS: strconv.ParseBool: parsing "yes": invalid syntax
-```
-
-The secret has its own startup errors. See [secret errors at startup](#secret-errors-at-startup).
-
-When blanking is on, the collector logs this line at startup. `secret_fingerprint` names the secret without revealing it. See [compare the fingerprints](#compare-the-fingerprints).
-
-```text
-{"time":"...","level":"INFO","msg":"redacting string literals and re-keying branch and site keys in ingested payloads","blocked_values":3,"all_literals":false,"secret_fingerprint":"765616210e4aabd4"}
-```
-
-## Check that blanking works
-
-The counter `otherlode_collector_redacted_literals_total` on `/metrics` counts the parts the collector blanked. `otherlode_collector_redacted_case_keys_total` counts the case keys it cleared. See [case keys that are a hash code](#case-keys-that-are-a-hash-code). The `payload` label of both is `manifest` or `static_baseline`. A class listing holds no string literal, so it adds to neither. Neither has a series until a payload arrives with something to blank or clear.
-
-No counter and no log line holds a literal's text, a key or the secret.
-
-## The collector drops unknown fields while blanking is on
-
-The collector cannot see a literal inside a field it does not know. So while either setting is on, it drops every protobuf field it does not know from every payload, delta batches and class listings included. If a payload lost at least one field, the collector sets `fields_stripped` on the payload's resource attributes and counts the payload in `otherlode_collector_fields_stripped_total`. Its `payload` label is `deltas`, `manifest`, `static_baseline` or `class_listing`.
-
-The collector logs one warning for each run, with the first payload that loses a field. The line carries the `namespace`, `service`, `instance`, `run`, `agent_version` and `payload` fields:
-
-```text
-{"time":"...","level":"WARN","msg":"dropped fields this collector does not know; its bindings are older than the agent's, so the server withholds findings from this run; upgrade to the latest collector","namespace":"...","service":"...","instance":"...","run":"...","agent_version":"...","payload":"..."}
-```
-
-A dropped field can be one that Otherlode judges by. Otherlode stores a marked run and shows it, but counts it in no finding. See [a run with dropped or unknown fields makes no claim](/docs/server/how-it-works#a-run-with-dropped-or-unknown-fields-makes-no-claim).
-
-To fix it, run the latest collector. With both settings off, the collector drops nothing and marks nothing.
-
-## Replace branch and site keys
-
-The agent names each branch outcome with a `branch_key` and each branch site with a `site_key`. Each key is a digest of the site's bytecode, and that bytecode includes the site's string literals. See [branch and site keys](/docs/agent/data-sent#branch-and-site-keys) in the agent's docs. Every other input to a key is in the payload. So anyone who holds a blanked payload and a plain key can hash a guess at the blanked literal and compare the result with the key. A few guesses are enough to find a short literal, such as a flag name or a host name.
-
-So while blanking is on, the collector replaces every `branch_key` and `site_key` in manifests and static baselines with HMAC-SHA256 of the key under a secret. It keeps the first 16 bytes, written as 32 lowercase hex characters, the same shape the agent sends. Equal keys stay equal, so Otherlode still joins one branch across builds and instances. Without the secret, a reader of your data in Otherlode who holds no agent token cannot test a guess against a key. An empty key stays empty.
-
-The collector re-keys any key a payload carries. So anyone who holds an agent token, whichever service it was given to, can send keys built from guessed literals. The collector re-keys them, and Otherlode stores the results beside the real keys. Someone who can also read your data in Otherlode can then compare them. Give agent tokens only to the services that run the agent.
+These blank a literal that starts with `sk_live_`, one that contains `password` in any case, and one that is exactly four digits. Every other literal is sent as it is. Spaces at the start or end of a line are part of the pattern, and blank lines are skipped.
 
 ### Set the secret
 
-Set one of two variables. Setting both stops startup.
+Set one of these two variables. The collector doesn't start with both, or with redaction on and neither.
 
 | Variable | Holds |
 |---|---|
 | `OTHERLODE_COLLECTOR_REDACT_SECRET` | The secret. The collector trims spaces around it. |
-| `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE` | The path of a file that holds the secret on one line. The file follows the rules of a [token file](tokens#keep-a-token-out-of-the-environment). The collector skips blank lines and lines that start with `#`, and trims spaces around the line. |
+| `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE` | The path of a file that holds the secret on one line, in the format of a [token file](tokens#keep-a-token-out-of-the-environment). |
 
-The secret must follow these rules, or the collector does not start:
-
-- It is at least 32 bytes long.
-- It holds no control character, such as a tab or a newline inside the value.
-- It differs from every agent token and from the forward key. Every agent holds an agent token, and Otherlode holds the forward key, so neither can keep the keys secret. The collector also checks this each time it re-reads a token file. The collector refuses a token file that holds the secret like any other bad re-read. It keeps the last good tokens and counts the failure in `otherlode_collector_token_reload_failures_total`.
-- It is set only while blanking is on. A secret with both blanking settings off stops startup.
-
-Make a secret with `openssl`. It prints 64 hex characters, which is 64 bytes.
+Make a secret with `openssl`:
 
 ```bash
 openssl rand -hex 32
 ```
 
-The collector reads the secret once, at startup. Unlike the token files, it never reads the file again, because a secret that changed during a run would change every key from then on. A changed file takes effect at the next restart.
+The secret must be at least 32 bytes long and hold no control character. It must also differ from every agent token and from the forward key, because your agents hold the one and Otherlode holds the other. The collector checks that at startup, and each time it reads a token file again.
+
+The collector reads the secret only at startup, so a changed secret file has no effect until you restart it. It doesn't start with a secret set and redaction off.
 
 ### Use one secret for every collector of a tenant
 
-Give the same secret to every collector that sends to one Otherlode tenant. That includes the collector in each environment and the collector that your test runs report through. Two collectors with different secrets give one branch two different keys, so Otherlode keeps two histories for that branch.
+Give the same secret to every collector that sends to your Otherlode tenant, in every environment. Two collectors with different secrets give one branch two different keys, and Otherlode then keeps two histories for it.
 
-A JVM that reaches Otherlode without a redacting collector sends plain keys. A test JVM that posts straight to Otherlode, or through a collector with blanking off, sends the plain keys of every production class it loads. With those plain keys, anyone who reads your data in Otherlode can test guesses at the literals in those classes. Point the test JVM at a collector with the same blanking settings and the same secret as production's. [Test runs](/docs/agent/test-runs) covers the agent's side.
+Include the collector that your [test runs](/docs/agent/test-runs) report through, and use the same blanking settings there. A test JVM that sends without redaction sends the original keys of every production class it loads. Someone who reads your data in Otherlode can use those to guess the literals in the same classes.
 
-### Compare the fingerprints
+To check that two collectors share a secret, compare the `secret_fingerprint` each one logs at startup. It is 16 hex characters that depend on the secret and don't reveal it.
 
-A collector cannot see another collector's secret. It logs a fingerprint of its own secret instead, as `secret_fingerprint` in the startup line above. The fingerprint is 16 lowercase hex characters, taken from an HMAC of a fixed text under the secret. Two collectors with the same secret log the same fingerprint. Compare the fingerprints of all the collectors of a tenant to check that they share one secret.
+### Check that it works
+
+The collector logs this line at startup when redaction is on:
+
+```text
+{"time":"...","level":"INFO","msg":"redacting string literals and re-keying branch and site keys in ingested payloads","blocked_values":3,"all_literals":false,"secret_fingerprint":"765616210e4aabd4"}
+```
+
+`blocked_values` is the number of patterns. After an agent has reported, look at `/metrics`:
+
+- `otherlode_collector_redacted_literals_total` counts the literals blanked.
+- `otherlode_collector_redacted_case_keys_total` counts the [case keys](#case-keys-that-are-a-hash-code) removed.
+
+Each appears only once there is something to count. The `payload` label is `manifest` or `static_baseline`, the two payloads that hold conditions.
+
+A redaction setting that the collector can't use stops it at startup, so a typo can't leave redaction off. The error for a bad pattern gives its line number, counting blank lines, and quotes the part it can't read:
+
+```text
+OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 3: error parsing regexp: missing closing ): `(oops`
+```
+
+[Troubleshooting](troubleshooting#the-redaction-secret-is-missing-or-unusable) lists the errors about the secret. None of them quotes it.
+
+## What redaction hides
+
+| Part of a payload | What the collector sends with redaction on |
+|---|---|
+| A string literal in a condition | `…`, if your settings select it |
+| A string literal in the label of a `switch` or `when` case | `…`, if your settings select it |
+| Every `branch_key` and `site_key` | [A replacement made with your secret](#replace-branch-and-site-keys) |
+| A case key that is the hash code of a string | [Nothing, with one gap](#case-keys-that-are-a-hash-code) |
+| A field the collector doesn't know | [Nothing](#fields-the-collector-does-not-know) |
+
+If a newer agent sends a kind of condition text that the collector doesn't recognise, the collector treats it as a string literal.
+
+## What redaction does not hide
+
+Everything else is sent as it arrived, including:
+
+- **Numbers and characters in conditions.** In `pin == 4242 && grade == 'x'`, both constants are sent, even when you blank every literal. The case keys of a `switch` on a number are sent too. To keep them in your network, leave the class out in the agent. The agent's [Check these before you allow it](/docs/agent/data-sent#check-these-before-you-allow-it) shows how.
+- **The rest of the condition**, such as `System.getenv(…) != null`.
+- **Names** of classes, methods, parameters, source files and dependencies, with the paths of your jars.
+- **Route templates**, such as `/orders/{id}`, including those written as a regular expression.
+- **The service's name, namespace, version, instance ID and environment**, and the agent's include and exclude rules.
+- **Your application's SBOM**, with each component's group, name, version and scope, and where the agent found the SBOM.
+- **Reasons**, such as why the agent skipped a class. These are free text from the JVM or the agent.
+
+[What the agent sends](/docs/agent/data-sent) lists every field.
+
+## Replace branch and site keys
+
+The agent identifies each branch outcome with a `branch_key` and each condition with a `site_key`. A key is a digest of the code that computes the condition, [including its string literals](/docs/agent/data-sent#branch-and-site-keys). The payload holds everything else that goes into the digest. So someone with a blanked payload and its original key could guess the literal, compute the key and compare. A short literal, such as a flag name or a host name, takes few guesses.
+
+With redaction on, the collector replaces every key with the HMAC-SHA256 of that key under your secret, cut to 32 lowercase hex characters. The same key always gets the same replacement, so Otherlode can still follow a branch from one build to the next. Someone who reads your data in Otherlode can't test a guess without the secret or an agent token.
+
+### Who can still test a guess
+
+Someone who can read your data in Otherlode and also has an agent token can test a guess. They send the collector a key built from a guessed literal, the collector replaces it as it does any other, and they look for the result among the real keys. Any agent token the collector accepts will do, whichever service it was meant for. Give agent tokens only to the services that run the agent.
 
 ### Changing the secret starts new history
 
-Turning blanking on changes every key. So does a new secret. Otherlode then treats every branch and site as new. The history it holds under the old keys stops growing, and the new keys start their own. No setting changes the secret without that break.
-
-Pick the secret once, before you turn blanking on for a tenant, and keep it.
+A new secret changes every key, and so does turning redaction on or off. Otherlode then sees every branch and site as new. The history under the old keys stops growing, and nothing carries it over. Pick the secret once, and keep it.
 
 ### Case keys that are a hash code
 
-A `switch` on a string that the agent cannot read back reaches the collector as a switch on the string's `hashCode()`. Each case key of such a switch is the hash code of one string, usually one of your literals. A hash code is a 32-bit digest, so it also lets its holder test guesses. See [switches](/docs/agent/methods-and-branches#switches) in the agent's docs.
+Java compiles a `switch` on a string into a `switch` on the string's hash code. When the agent can't turn that back into the original, it sends the hash codes as case keys, and a hash code also lets someone test a guess. With redaction on, the collector removes:
 
-While blanking is on, the collector clears two kinds of case key.
+- Every case key of a `switch` that the agent marks as one on hash codes (`string_hash_code_switch`), even if your patterns would let the string through.
+- Any case key that equals the hash code of a literal blanked in the same method, for agents that don't send the mark. This can also remove the key of an ordinary integer case that happens to have the same value.
 
-- Every case key of a site the agent marks `string_hash_code_switch`. The collector cannot tell which literal a key hashes, so it clears every key of the site, even when the blanking settings would let that literal through.
-- A case key that equals the Java hash code of a literal that the collector blanked in the same method. This rule covers an agent that does not send the mark.
+Otherlode shows such a case without a name, and can't match it from one build to the next.
 
-A cleared case has no key, so Otherlode shows it unnamed and cannot match it across builds. A case of an integer switch whose key equals the hash code of a literal blanked in the same method loses its key too. From an agent that does not send the mark, the collector does not clear a hash code whose literal is not in the payload. That happens when the agent could not write the condition of the `equals` check that holds the literal.
+One gap remains. An agent that doesn't send the mark can send a hash code whose literal isn't in the payload, because the agent couldn't describe the condition that holds it. The collector can't recognise that hash code, so it sends it.
 
-`otherlode_collector_redacted_case_keys_total` counts the cleared case keys of both kinds.
+## Fields the collector does not know
 
-### Let Otherlode refuse payloads that were not blanked
+An agent that is newer than the collector can send fields that the collector doesn't know, and the collector can't tell whether such a field holds a literal. With redaction on, it drops every unknown field from every payload and sets `fields_stripped` on each payload that lost one. It logs a warning once for each run:
 
-While blanking is on, the collector sends the secret's fingerprint in an `Otherlode-Redaction` header on every request it forwards, for all four payloads. With blanking off it sends no such header.
+```text
+{"time":"...","level":"WARN","msg":"dropped fields this collector does not know; its bindings are older than the agent's, so the server withholds findings from this run; upgrade to the latest collector","namespace":"...","service":"...","instance":"...","run":"...","agent_version":"...","payload":"..."}
+```
 
-A tenant can have Otherlode require the header. Otherlode then refuses a payload that has no header, such as one an agent posted to it directly, with `403` and the error code `redaction_required`. It refuses a payload with another fingerprint with `403` and `redaction_secret_mismatch`. The collector answers the agent with the same `403` and logs a warning that carries the code as `backend_error`:
+Otherlode stores and shows that run, but [makes no claim from it](/docs/server/how-it-works#a-run-with-dropped-or-unknown-fields-makes-no-claim), since a dropped field could be one it judges by. To fix it, upgrade to the latest collector and then restart the services, because the mark stays on a run.
+
+`otherlode_collector_fields_stripped_total` counts the marked payloads. With redaction off, the collector forwards unknown fields and marks nothing.
+
+## Let Otherlode refuse payloads that were not blanked
+
+An agent can reach Otherlode without passing through your collector, for example in a test JVM that was set up in a hurry. To catch that, an admin can turn on [Require redacted payloads](/docs/server/require-redaction) in Otherlode.
+
+With redaction on, the collector sends its secret's fingerprint in an `Otherlode-Redaction` header with every payload. Once you require it, Otherlode refuses a payload with no fingerprint, or with another secret's. The collector passes the `403` on to the agent and logs the reason as `backend_error`:
 
 ```text
 {"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Forbidden: backend returned 403 Forbidden for service \"demo\" instance \"i1\"","status":403,"unlogged_sink_refusals":0,"backend_error":"redaction_secret_mismatch"}
 ```
 
-`redaction_required` means this collector has blanking off. `redaction_secret_mismatch` means its secret differs from the one Otherlode expects. Fix the setting and restart the collector. The agent keeps its counts, so it sends the refused payloads again on its next flush. [Forwarding](forwarding#failed-forwards-in-the-log-and-the-counters) covers the log line.
-
-The header catches a setup mistake. It does not prove which collector sent a payload, because the fingerprint is in every forwarded request and in the startup log.
-
-### Secret errors at startup
-
-Each of these stops startup with exit code 1, as one `ERROR` line whose `msg` field holds the text. No error quotes the secret.
-
-| Mistake | Message |
+| `backend_error` | Cause |
 |---|---|
-| Blanking is on and no secret is set | `redaction is on but neither OTHERLODE_COLLECTOR_REDACT_SECRET nor OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set; refusing to start, since plain branch and site keys let anyone who holds them test guesses at a redacted literal` |
-| Both variables are set | `OTHERLODE_COLLECTOR_REDACT_SECRET and OTHERLODE_COLLECTOR_REDACT_SECRET_FILE are both set; set one` |
-| The secret is too short | `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret is 5 bytes, want at least 32` |
-| The secret holds a control character | `OTHERLODE_COLLECTOR_REDACT_SECRET: the secret holds a control character at byte 16` |
-| The variable holds only spaces | `OTHERLODE_COLLECTOR_REDACT_SECRET holds only spaces` |
-| The secret is an agent token | `OTHERLODE_COLLECTOR_AUTH_TOKEN: the list holds the redaction secret, which equals an agent auth token that every agent holds; use a secret of its own` |
-| A token file holds the secret | `OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE: /run/secrets/collector-tokens: the file holds the redaction secret, which equals an agent auth token that every agent holds; use a secret of its own` |
-| The secret is the forward key | `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN: the value is the redaction secret, which equals the forward key that the backend holds; use a secret of its own` |
-| The forward key file holds the secret | `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE: /run/secrets/forward-key: the file holds the redaction secret, which equals the forward key that the backend holds; use a secret of its own` |
-| A secret is set and blanking is off | `OTHERLODE_COLLECTOR_REDACT_SECRET or OTHERLODE_COLLECTOR_REDACT_SECRET_FILE is set but redaction is off; set OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES or OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS, or unset the secret variable` |
-| The file holds two secrets | `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE: /run/secrets/otherlode-redact-secret: found 2 tokens, want exactly one` |
+| `redaction_required` | This collector has redaction off. |
+| `redaction_secret_mismatch` | Its secret isn't the one Otherlode expects. |
 
-A secret from the file gives the same messages under the name `OTHERLODE_COLLECTOR_REDACT_SECRET_FILE`. A file that is missing, is not a regular file or is larger than 1 MiB gives the file errors of a token file.
+Fix the setting and restart the collector. A running agent keeps its counts and sends them again at its next flush.
 
-## Related pages
-
-- [Configuration](configuration) lists every collector setting.
-- [What the collector sends](data-sent) lists everything the collector changes in a payload.
-- [Monitoring](monitoring) covers `/metrics` and the log format.
-- [Troubleshooting](troubleshooting) covers the dropped-fields warning by symptom.
-- [Set and rotate tokens](tokens) covers the agent token and the forward key, which the secret must not equal.
-- [What the agent sends](/docs/agent/data-sent) lists what the agent puts in each payload.
+The header catches mistakes. It doesn't prove which collector sent a payload, since anyone who sees a forwarded request or the startup log can copy the fingerprint.

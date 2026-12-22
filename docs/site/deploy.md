@@ -1,45 +1,48 @@
 ---
 title: Deploy the collector
-description: Run the container image with an agent token, put a TLS proxy in front of it, confirm it is up, try it with no forward URL, point agents at it, and forward to Otherlode.
+description: Run the collector's container image with an agent token and your ingest key, check that it is up, put a TLS proxy in front of it, and point your agents at it.
 order: 10
 ---
 
-The collector is a single container image that sits between your agents and Otherlode. It's optional, and [Add a collector](add) says when you need one. It listens for the agents' pushes on port 4319, and it needs one setting to start: a token the agents send. This page takes you from pulling the image to a collector your agents report to.
+The collector is one container image that you run between your agents and Otherlode. It's optional, and [Add a collector](add) says when you need one.
+
+You need two secrets:
+
+- An **agent token**, which you make up. Your agents send it to the collector.
+- An **ingest key** from Otherlode, which the collector sends with everything it forwards. [Create an ingest key](/docs/server/connect#create-an-ingest-key) shows how to get one.
 
 ## Run the image
 
-Each release is published to two registries, and you can pull from either:
-
-- `registry.gitlab.com/otherlodehq/otherlode-collector` on GitLab
-- `ghcr.io/otherlodehq/otherlode-collector` on GitHub
-
-Each registry's release pipeline builds its own image from the same release tag, so the two have different digests. The GitHub image of a release can appear later than the GitLab one. Both are built for `linux/amd64` and `linux/arm64`. The image runs as a non-root user from a distroless base with no shell, and it exposes port 4319. The examples on this page use the GitLab image. For the GitHub image, put `ghcr.io/otherlodehq/otherlode-collector` in its place.
-
-Make a token for the agents to send, then start the collector with it:
+Make an agent token, then start the collector. Put your ingest key in place of `<your ingest key>`:
 
 ```bash
 TOKEN=$(openssl rand -hex 32)
 docker run -d --name otherlode-collector \
 	-p 4319:4319 \
 	-e OTHERLODE_COLLECTOR_AUTH_TOKEN="$TOKEN" \
+	-e OTHERLODE_COLLECTOR_FORWARD_URL=https://ingest.otherlode.dev \
+	-e OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN="<your ingest key>" \
 	registry.gitlab.com/otherlodehq/otherlode-collector:latest
 ```
 
-Keep the value of `TOKEN`, because you set the same value on every agent. To list more than one token, separate them with commas. [Set and rotate tokens](tokens) covers lists, token files and rotation.
+Keep the value of `TOKEN`, because every agent needs it. [Set and rotate tokens](tokens) shows how to use more than one token, and how to keep both secrets in files instead of environment variables.
 
-The collector refuses to start with no token. It logs this error and exits with code 1:
+If you want to [blank string literals](redaction), turn that on before you connect your agents. Turning it on later starts new history for every branch.
 
-```text
-neither OTHERLODE_COLLECTOR_AUTH_TOKEN nor OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE is set; refusing to start without auth (set OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1 to run unauthenticated)
-```
+Every setting is an environment variable, and [Configuration](configuration) lists them all.
 
-`OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1` lets it start with no token, and the collector then accepts a push from anyone who can reach it. Use that only on your own machine.
+### The image
 
-The collector listens on `:4319` unless you set `OTHERLODE_COLLECTOR_ADDR`. Every setting is an environment variable, listed in [the configuration](configuration).
+You can pull each release from either of two registries:
+
+- `registry.gitlab.com/otherlodehq/otherlode-collector`
+- `ghcr.io/otherlodehq/otherlode-collector`
+
+Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
 
 ### Run it on Kubernetes
 
-This Deployment keeps the token in a Secret and probes `/healthz` over HTTP. The image has no shell, so a probe cannot run a script. A probe that runs `/otherlode-collector healthcheck` as an exec works too.
+This Deployment reads both secrets from a Secret named `otherlode-collector`, with the keys `agent-token` and `ingest-key`:
 
 ```yaml
 apiVersion: apps/v1
@@ -67,6 +70,13 @@ spec:
                 secretKeyRef:
                   name: otherlode-collector
                   key: agent-token
+            - name: OTHERLODE_COLLECTOR_FORWARD_URL
+              value: https://ingest.otherlode.dev
+            - name: OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: otherlode-collector
+                  key: ingest-key
           readinessProbe:
             httpGet:
               path: /healthz
@@ -79,13 +89,7 @@ spec:
 
 Put a Service in front of it on port 4319. Agents in the cluster then use the Service's address as their `exportUrl`.
 
-## Put a TLS proxy in front
-
-The collector serves plain HTTP and has no TLS setting. For any network you do not control, terminate TLS in a reverse proxy, ingress or load balancer in front of it, and give agents the `https://` address.
-
-Without that, everything an agent sends crosses the network unencrypted. That includes the agent token in the `Authorization` header and every payload, which names your service, its classes and methods, and its dependencies. The agent logs a warning at startup when it sends a token over `http://`.
-
-The collector reads the client address for its per-address rate limit. Behind a proxy, every agent can look like one address until you tell the collector which header carries the real one. [Rate and memory limits](limits) explains the header and when to trust it.
+The image has no shell, so a probe can't run a script. An exec probe that runs `/otherlode-collector healthcheck` works too.
 
 ## Confirm it is up
 
@@ -95,45 +99,60 @@ Request the health route. It answers `200` with an empty body:
 curl -i http://localhost:4319/healthz
 ```
 
-At the default `info` log level the collector also writes one JSON line to standard output when it starts listening. The `addr` field is the listen address and `version` is the collector's version:
+The log has a line with the address and the collector's version:
 
 ```text
 {"time":"...","level":"INFO","msg":"otherlode-collector listening","addr":":4319","version":"..."}
 ```
 
-The image runs the same check itself. Its `HEALTHCHECK` runs `/otherlode-collector healthcheck` every 10 seconds, after a 10 second start period, and `docker ps` shows the result. [Health checks, metrics and logs](monitoring) covers the subcommand.
+If the container has exited, its last log line says which setting to fix. With no agent token, for example, it says:
 
-## Try it with no forward URL
+```text
+neither OTHERLODE_COLLECTOR_AUTH_TOKEN nor OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE is set; refusing to start without auth (set OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1 to run unauthenticated)
+```
 
-With no `OTHERLODE_COLLECTOR_FORWARD_URL`, the collector starts, accepts agent pushes, and forwards nothing. For each push it logs one `INFO` line with the service, the run, and the size of each list in the payload. It does not log the payload itself. The lines are `received delta batch`, `received probe manifest`, `received static baseline` and `received class listing`.
+`OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1` makes the collector accept a payload from anyone who can reach it. Use it only on your own machine.
 
-At startup it also logs this warning:
+The health route says only that the collector is running. It doesn't check that Otherlode accepts your key. You see that once an agent sends something.
+
+## Put a TLS proxy in front
+
+The collector serves plain HTTP and has no TLS setting. If agents reach it over a network you don't control, put a reverse proxy, ingress or load balancer that terminates TLS in front of it, and give agents the `https://` address.
+
+Without that, the agent token and every payload cross that network unencrypted. Payloads name your services, classes, methods and dependencies, and hold your string literals, since the collector blanks those only once they reach it. The agent logs a warning at startup when it sends a token over `http://` to a host other than its own.
+
+Behind a proxy, every agent seems to come from one address, so they share one rate limit. Set the header that carries the real address, as [Rate and memory limits](limits) explains.
+
+## Point agents at it
+
+Set two agent options, then restart each service:
+
+- [`exportUrl`](/docs/agent/configuration#exporturl) is the collector's address, for example `https://collector.example.com`.
+- [`authToken`](/docs/agent/configuration#authtoken) is the agent token.
+
+Then [confirm the service appears](/docs/server/connect#confirm-the-service-appears) in Otherlode. If an agent gets a `401` or can't connect, or Otherlode refuses what the collector sends, see [troubleshooting](troubleshooting).
+
+## Try it without forwarding
+
+To check that agents reach the collector before anything leaves your network, leave out `OTHERLODE_COLLECTOR_FORWARD_URL` and `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN`. The collector logs this at startup:
 
 ```text
 {"time":"...","level":"WARN","msg":"OTHERLODE_COLLECTOR_FORWARD_URL not set; ingest payloads are only logged, not forwarded"}
 ```
 
-Use this mode to check that your agents reach the collector before you connect it to Otherlode. Nothing leaves your network in this mode, and nothing arrives at Otherlode.
+It then accepts each payload, logs its service, run and sizes, and discards it. The lines start with `received delta batch`, `received probe manifest`, `received static baseline` or `received class listing`. [What the collector sends](data-sent#when-no-forward-url-is-set) lists their fields.
 
-## Point agents at it
-
-Set two agent options. [`exportUrl`](/docs/agent/configuration#exporturl) is the collector's address, for example `https://collector.example.com`. [`authToken`](/docs/agent/configuration#authtoken) is one of the tokens you gave the collector. Restart each service for the new options to apply.
-
-If an agent gets a `401` or cannot connect, see [troubleshooting](troubleshooting).
-
-## Forward to Otherlode
-
-To send what the collector receives on to Otherlode, set `OTHERLODE_COLLECTOR_FORWARD_URL` and `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN` as [Send data to Otherlode](/docs/server/connect) describes. Restart the collector. The startup warning above no longer appears. [Forwarding](forwarding) describes what happens to each push after the collector accepts it, and [set and rotate tokens](tokens) covers changing the forward key.
+The agents count those payloads as delivered and don't send them again. So before you turn forwarding on, stop the services that reported to the collector, and start them again afterwards. A service that keeps running sends Otherlode counts for code it never named there. Otherlode then holds back its never-hit claims about the service until that run [expires](/docs/server/data-kept#what-otherlode-deletes-on-a-schedule).
 
 ## Run the latest release
 
-Run the latest collector. [How the collector works](how-it-works) explains why. Both registries tag each release image `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version. `latest` follows every release.
+Both registries tag each release `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version, and `latest` follows every release.
 
-Upgrade the collector before the agents that send to it. A collector with a blanking setting on drops the fields its release does not know, and Otherlode then makes no claim from that run.
+Run the latest one, and upgrade the collector before the agents that send to it. With redaction on, a collector that is older than an agent drops the fields it doesn't know, and Otherlode then makes no claim from that agent's run. See [Run the latest collector](how-it-works#run-the-latest-collector).
 
 ### Check where an image was built
 
-Every release image is signed by the release pipeline that built it. To check that an image came from a release tag, run the command for its registry. Use the `X.Y.Z` tag of the release you run, and its `vX.Y.Z` tag in the identity.
+The release pipeline signs every image it builds. To check that an image came from a release tag, run the command for its registry. Replace `0.1.1` with the release you run, in both places.
 
 For the GitHub image, run `gh attestation verify`. It needs the GitHub CLI signed in to any GitHub account (`gh auth login`):
 
@@ -155,8 +174,6 @@ Each command fails for an image that another pipeline or another ref built.
 
 ## Next steps
 
-- [Configuration](configuration) lists every setting.
-- [Set and rotate tokens](tokens) covers token files and rotation.
-- [Rate and memory limits](limits) covers the rate limit and the client address header.
-- [Health checks, metrics and logs](monitoring) covers what to watch.
-- [Blank out string literals](redaction) covers blanking literals before payloads leave your network, and the secret that blanking needs.
+- [Set and rotate tokens](tokens) keeps the secrets in files and rotates them.
+- [Blank out string literals](redaction) keeps literals from leaving your network.
+- [Health checks, metrics and logs](monitoring) says what to watch.
