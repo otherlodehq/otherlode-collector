@@ -451,3 +451,19 @@ func TestNewRedaction_NoSecret_Panics(t *testing.T) {
 	}()
 	NewRedaction(&recordingSink{}, RedactionConfig{AllLiterals: true}, nil)
 }
+
+func TestRekey_KnownVector(t *testing.T) {
+	const key, want = "00112233445566778899aabbccddeeff", "e2f18cb41fd0132236a07d04a640d483"
+	k := newRekeyer(testSecret)
+	for range 2 {
+		if got := k.rekey(key); got != want {
+			t.Fatalf("rekey(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestSecretFingerprint_KnownVector(t *testing.T) {
+	if got, want := SecretFingerprint(testSecret), "427a00b7cb261746"; got != want {
+		t.Fatalf("SecretFingerprint = %q, want %q", got, want)
+	}
+}

@@ -1195,3 +1195,9 @@ func TestValidateURL_QuotesAValueWithoutUserInfo(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactionHeader_WireName(t *testing.T) {
+	if RedactionHeader != "Otherlode-Redaction" {
+		t.Errorf("RedactionHeader = %q, want Otherlode-Redaction", RedactionHeader)
+	}
+}

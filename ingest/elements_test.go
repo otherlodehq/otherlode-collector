@@ -315,3 +315,9 @@ func TestElementLimits_MatchTheServer(t *testing.T) {
 		}
 	}
 }
+
+func TestBodyLimit_Is16MiB(t *testing.T) {
+	if maxBodyBytes != 16*1024*1024 {
+		t.Errorf("body limit = %d bytes, want 16 MiB", maxBodyBytes)
+	}
+}

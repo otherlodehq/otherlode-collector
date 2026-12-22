@@ -95,3 +95,9 @@ func TestNotice_Known_NamesTheClosedSet(t *testing.T) {
 		}
 	}
 }
+
+func TestNoticeHeader_WireName(t *testing.T) {
+	if NoticeHeader != "Otherlode-Notice" {
+		t.Errorf("NoticeHeader = %q, want Otherlode-Notice", NoticeHeader)
+	}
+}

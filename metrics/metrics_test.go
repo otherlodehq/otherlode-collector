@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +106,32 @@ func TestHandler_ServesTextFormat(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "# TYPE otherlode_collector_ingest_accepted_total counter") {
 		t.Fatalf("body missing the collector's own counters:\n%s", rec.Body.String())
+	}
+}
+
+func TestCounterNames(t *testing.T) {
+	var got []string
+	for line := range strings.Lines(Render()) {
+		if rest, ok := strings.CutPrefix(line, "# TYPE otherlode_"); ok {
+			got = append(got, "otherlode_"+strings.Fields(rest)[0])
+		}
+	}
+	want := []string{
+		"otherlode_collector_auth_rejected_total",
+		"otherlode_collector_environment_mismatch_total",
+		"otherlode_collector_fields_stripped_total",
+		"otherlode_collector_forward_delivered_total",
+		"otherlode_collector_forward_failed_total",
+		"otherlode_collector_forward_notices_total",
+		"otherlode_collector_ingest_accepted_total",
+		"otherlode_collector_ingest_rejected_total",
+		"otherlode_collector_namespace_mismatch_total",
+		"otherlode_collector_rate_limited_total",
+		"otherlode_collector_redacted_case_keys_total",
+		"otherlode_collector_redacted_literals_total",
+		"otherlode_collector_token_reload_failures_total",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("counter names = %q, want %q", got, want)
 	}
 }

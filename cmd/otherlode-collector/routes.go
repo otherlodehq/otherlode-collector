@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	// requestBudget must stay below the 10 second server write timeout.
+	// requestBudget must stay below writeTimeout.
 	requestBudget = 9 * time.Second
 
 	decodeSlotWait = time.Second
