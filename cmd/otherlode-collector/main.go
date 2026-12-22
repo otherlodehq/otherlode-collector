@@ -46,6 +46,14 @@ const (
 
 	authFileLabel    = "auth"
 	forwardFileLabel = "forward"
+
+	// writeTimeout must exceed requestBudget, or the 503 does not reach the client.
+	writeTimeout = 10 * time.Second
+)
+
+var (
+	tokenReloadInterval = tokenfile.ReloadInterval
+	readHeaderTimeout   = 5 * time.Second
 )
 
 func main() {
@@ -142,22 +150,16 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv := &http.Server{
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
+	srv := newServer(mux)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	if authFile != nil {
-		go authFile.Watch(ctx, tokenfile.ReloadInterval, logger)
+		go authFile.Watch(ctx, tokenReloadInterval, logger)
 	}
 	if forwardFile != nil && fwd != nil {
-		go forwardFile.Watch(ctx, tokenfile.ReloadInterval, logger)
+		go forwardFile.Watch(ctx, tokenReloadInterval, logger)
 	}
 
 	ln, err := listen(addr, logger)
@@ -188,6 +190,16 @@ func main() {
 			logger.Error("graceful shutdown failed", "error", err)
 			os.Exit(1)
 		}
+	}
+}
+
+func newServer(handler http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       60 * time.Second,
 	}
 }
 
