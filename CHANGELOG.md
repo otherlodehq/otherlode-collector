@@ -9,9 +9,15 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
 ### Added
 
-- **A run's platform and a Go class's kind.** The collector knows the platform that each payload names and the kind of each Go class in a manifest. Redaction keeps them, so a run that sends them is not marked as stripped. Upgrade the collector before the agent that sends them.
+- **What the Go agent sends.** The collector knows the platform that each payload names and the fields that describe Go code in a manifest or a static baseline, such as a Go class's kind and packages. Redaction keeps them, so a run that sends them is not marked as stripped. Upgrade the collector before the agent that sends them.
+
+### Security
+
+- **Go 1.26.12.** The binary and the image are built with it. It fixes two flaws in Go's HTTP client, which the collector forwards with: GO-2026-7049, where an `https://` proxy could read HTTPS requests to a host that the client also reached over plain HTTP, and GO-2026-7051, where a long, invalid host name uses a lot of CPU. Releases 0.1.0 and 0.1.1 were built with Go 1.26.11.
 
 ## [0.1.1] - 2026-11-24
 
@@ -44,6 +50,7 @@ The first release of the Otherlode collector, an optional service that receives 
 - **Configuration** through `OTHERLODE_COLLECTOR_*` environment variables. A value it can't use stops startup with an error that names the variable.
 - **The `ingest` Go package**, with the collector's own `ingest.Handler` and the `ingest.Sink` interface your backend implements.
 
-[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/otherlodehq/otherlode-collector/releases/tag/v0.1.0

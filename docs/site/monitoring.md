@@ -109,7 +109,7 @@ The reasons for a failed forward fall into five groups. [Troubleshooting](troubl
 The collector writes one JSON object per line to standard output, with `time`, `level`, `msg` and the fields of the event:
 
 ```text
-{"time":"...","level":"INFO","msg":"otherlode-collector listening","addr":":4319","version":"0.1.1"}
+{"time":"...","level":"INFO","msg":"otherlode-collector listening","addr":":4319","version":"0.1.2"}
 ```
 
 A line never holds a token, a secret or a string literal from your code. [What the collector logs](data-sent#what-the-collector-logs) lists what it can hold.
