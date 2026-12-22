@@ -13,14 +13,14 @@ decide whether you need one.
 ## Run it
 
 Each release has an image for `linux/amd64` and `linux/arm64`, at
-`registry.gitlab.com/otherlodehq/otherlode-collector` and
-`ghcr.io/otherlodehq/otherlode-collector`. This one accepts payloads from
+`ghcr.io/otherlodehq/otherlode-collector` and
+`registry.gitlab.com/otherlodehq/otherlode-collector`. This one accepts payloads from
 agents that hold the token `s3cret`, and only logs them:
 
 ```
 docker run --rm -p 4319:4319 \
   -e OTHERLODE_COLLECTOR_AUTH_TOKEN=s3cret \
-  registry.gitlab.com/otherlodehq/otherlode-collector:latest
+  ghcr.io/otherlodehq/otherlode-collector:latest
 ```
 
 [Deploy the collector](https://otherlode.dev/docs/collector/deploy) shows

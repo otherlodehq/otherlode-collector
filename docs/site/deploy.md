@@ -22,7 +22,7 @@ docker run -d --name otherlode-collector \
 	-e OTHERLODE_COLLECTOR_AUTH_TOKEN="$TOKEN" \
 	-e OTHERLODE_COLLECTOR_FORWARD_URL=https://ingest.otherlode.dev \
 	-e OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN="<your ingest key>" \
-	registry.gitlab.com/otherlodehq/otherlode-collector:latest
+	ghcr.io/otherlodehq/otherlode-collector:latest
 ```
 
 Keep the value of `TOKEN`, because every agent needs it. [Set and rotate tokens](tokens) shows how to use more than one token, and how to keep both secrets in files instead of environment variables.
@@ -35,8 +35,8 @@ Every setting is an environment variable, and [Configuration](configuration) lis
 
 You can pull each release from either of two registries:
 
-- `registry.gitlab.com/otherlodehq/otherlode-collector`
 - `ghcr.io/otherlodehq/otherlode-collector`
+- `registry.gitlab.com/otherlodehq/otherlode-collector`
 
 Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
 
@@ -61,7 +61,7 @@ spec:
     spec:
       containers:
         - name: collector
-          image: registry.gitlab.com/otherlodehq/otherlode-collector:latest
+          image: ghcr.io/otherlodehq/otherlode-collector:latest
           ports:
             - containerPort: 4319
           env:
