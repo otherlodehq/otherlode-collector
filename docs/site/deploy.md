@@ -152,7 +152,7 @@ Run the latest one, and upgrade the collector before the agents that send to it.
 
 ### Check where an image was built
 
-The release pipeline signs every image it builds. To check that an image came from a release tag, run the command for its registry. Replace `0.1.2` with the release you run, in both places.
+The release pipeline signs every image it builds. To check that an image came from a release tag, run the command for its registry. Put the release you run in place of the version, in both places.
 
 For the GitHub image, run `gh attestation verify`. It needs the GitHub CLI signed in to any GitHub account (`gh auth login`):
 
