@@ -5,6 +5,7 @@
 1. Start the stack with `scripts/dev-stack.sh up` (see `verify-ui`).
 2. For a visual change, mock two or three options in the running page with
    injected CSS. Send screenshots at 1440x900 and at a phone width of 390.
+   `npm run shots` in `web/` takes them of a page as it is.
    Luke picks. Do not build an option he has not picked, and do not decide
    an open question ("always open or collapsible?") while waiting. If the
    change also alters what the API serves or how something is judged,

@@ -16,7 +16,10 @@ them.**
    worked around.
 5. A hook or script goes through the review loop. Skill and command prose
    doesn't, unless Luke asks for a review.
-6. Commit and push to every repo that carries the copy. Wrap-up.
+6. Commit and push to every repo that carries the copy. For a path in
+   `.claude/shared-files`, land it in `otherlode-agent` first, then run
+   `.claude/copy-shared.sh <otherlode-agent checkout>` in each other repo.
+   Wrap-up.
 
 **Reply:** what changed in which repos, and what the next session will now
 do differently.
