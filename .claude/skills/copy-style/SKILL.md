@@ -21,7 +21,7 @@ description: "What customer-facing copy must not say, and where each kind lives:
 - No link to a private repo.
 - No renamed page. The file name is its URL.
 - No `<script>`, `<style>` or `style=`; the site build fails on them.
-- No edit to `agent/`, `collector/`, `go/` or `server/` under otherlode.dev, except to fix a release's copy that is wrong about that release. The next sync replaces the rest.
+- No edit to `agent/`, `collector/`, `go/`, `cli/` or `server/` under otherlode.dev, except to fix a release's copy that is wrong about that release. The next sync replaces the rest.
 
 **Web UI** (`otherlode-server/web/src`)
 

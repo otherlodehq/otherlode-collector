@@ -9,7 +9,7 @@ for path in $(grep -v -e '^#' -e '^$' "$src/.claude/shared-files"); do
   fi
 done
 if [ "$drift" -ne 0 ]; then
-  echo "Copy these paths from otherlode-agent's master."
+  echo "Run .claude/copy-shared.sh with a checkout of otherlode-agent's master."
   exit 1
 fi
 echo "Every shared path matches otherlode-agent."

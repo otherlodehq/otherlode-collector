@@ -3,8 +3,8 @@
 **Answer the questions Luke asks at the end of every session before he
 asks them.**
 
-1. Every commit is pushed. Show a table per repo: origin's default branch
-   hash, any branch left, anything local only.
+1. Every commit is pushed. Run `.claude/repo-state.sh <repo>...` with every
+   repo the work touched, and show its table.
 2. STATUS is up to date for each repo the work touched. New follow-ups,
    offered work he has not taken, and parked items are in it. Closed items
    are gone.

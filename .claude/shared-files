@@ -1,8 +1,13 @@
 # Paths every otherlode repo carries as an exact copy of otherlode-agent's.
-# otherlode-agent is the source. Change a path there, then copy it out.
+# otherlode-agent is the source. Change a path there, then run
+# .claude/copy-shared.sh in each other repo.
 .claude/shared-files
 .claude/check-shared.sh
 .claude/check-prose.sh
+.claude/check-comments.py
+.claude/copy-shared.sh
+.claude/repo-state.sh
+.claude/tests
 .claude/settings.json
 .claude/skills/power-mode
 .claude/skills/nightwork

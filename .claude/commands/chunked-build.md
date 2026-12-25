@@ -135,8 +135,10 @@ Read the subagent's deviations and flagged doubts with particular care.
 They are the places it was unsure, and in practice they are where the
 review finds something.
 
-Check every comment and KDoc the chunk added against `unslop`, and delete
-every one that the comment rule in the repo's `CLAUDE.md` does not allow.
+Run `.claude/check-comments.py`, which lists the changed comments that are
+too long or that date the code. It can't judge the rest of the comment rule in
+the repo's `CLAUDE.md`, so read every comment and KDoc the chunk added, check
+it against `unslop`, and delete every one the rule does not allow.
 
 ## 4. Fix every finding that holds, regardless of size
 
@@ -163,21 +165,9 @@ left to fix, not the last fix.
 Run the whole build (every module, every test suite) in this session, not
 by trusting the report. Rerun the touched test classes after the review's
 own edits and read their counts. Run the repo's formatter over every
-touched file. In `otherlode-agent` that is the `ktlint` CLI with `-F`,
-fed the file list through `xargs`:
-
-    { git diff --name-only --diff-filter=d HEAD
-      git ls-files --others --exclude-standard
-    } | grep '\.kt$' | sort -u | xargs ktlint -F --relative
-
-Pass the list through `xargs`, never an unquoted shell variable: zsh does not
-split one, so ktlint gets a single argument, warns "No files matched", and
-exits 0 having checked nothing. Treat that warning as a failure. Build the
-list from `git ls-files --others` rather than `git status --short`, which
-collapses an untracked directory to its own name and would skip every new
-file in a new package. Re-run without `-F` afterwards and require exit 0, read
-from ktlint itself: piping its output to `tail` and then reading `$?` gives the
-pager's status, not ktlint's.
+touched file. In `otherlode-agent`, `scripts/format-kotlin.sh` formats every
+Kotlin file changed since HEAD and fails on what it can't fix. Give it a
+commit to go further back.
 
 ## 6. Commit
 
