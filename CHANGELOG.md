@@ -9,6 +9,16 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+### Added
+
+- **A warning at startup when no forward key is set.** With a forward URL and no key, Otherlode refuses every payload.
+- **A warning at startup for each variable that starts with `OTHERLODE_COLLECTOR_` and isn't a setting.** It names the variable.
+- **A warning when the collector refuses an agent's token.** It logs one line at most once a minute for a wrong token, and one for a missing token, with the address that connected and never the token.
+
+### Changed
+
+- **A misspelled redaction setting stops startup.** A variable that starts with `OTHERLODE_`, has `REDACT` in its name and isn't a setting was ignored, which could leave redaction off. Unset any such variable before you upgrade.
+
 ## [0.1.2] - 2026-12-22
 
 ### Added

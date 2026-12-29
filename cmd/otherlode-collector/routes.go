@@ -50,6 +50,9 @@ func registerRoutes(mux *http.ServeMux, cfg routeConfig) (*forward.ForwardingSin
 	var sink ingest.Sink
 	var fwd *forward.ForwardingSink
 	if cfg.Forward.URL != "" {
+		if cfg.Forward.AuthToken == nil {
+			logger.Warn("OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN and OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE not set; payloads are forwarded without a key")
+		}
 		cfg.Forward.Logger = logger
 		var err error
 		fwd, err = forward.NewForwardingSink(cfg.Forward)
@@ -86,7 +89,7 @@ func registerRoutes(mux *http.ServeMux, cfg routeConfig) (*forward.ForwardingSin
 
 	var ingestHandler http.Handler = ingestMux
 	if cfg.AuthTokens != nil {
-		ingestHandler = auth.RequireBearerToken(cfg.AuthTokens, ingestMux)
+		ingestHandler = auth.RequireBearerToken(cfg.AuthTokens, logger, ingestMux)
 	} else {
 		logger.Warn("OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE not set; ingest endpoints are unauthenticated")
 	}

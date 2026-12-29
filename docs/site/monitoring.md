@@ -123,9 +123,12 @@ If the collector exits at startup, its last line is an `ERROR` that names the se
 | Level | `msg` | When, and how often |
 |---|---|---|
 | `WARN` | `OTHERLODE_COLLECTOR_FORWARD_URL not set; ingest payloads are only logged, not forwarded` | At startup |
+| `WARN` | `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN and OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE not set; payloads are forwarded without a key` | At startup |
+| `WARN` | `not a setting of the collector, so it has no effect; check the spelling` | At startup, once for each variable |
 | `WARN` | `OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE not set; ingest endpoints are unauthenticated` | At startup |
 | `WARN` | `rate limiting disabled; ingest endpoints accept requests unthrottled` | At startup |
 | `WARN` | `forward URL uses plain http; the backend auth token is sent unencrypted` | At startup |
+| `WARN` | `refusing a request whose token is not an agent token` or `refusing a request with no bearer token` | At most once a minute for each. See [401](troubleshooting#401). |
 | `WARN` | `rejecting malformed delta batch` | For each body that isn't valid protobuf. See [400](troubleshooting#400). |
 | `WARN` | `rejecting invalid delta batch` | For each payload that fails a check. See [400](troubleshooting#400). |
 | `WARN` | `refusing delta batch with too many elements` | For each payload over its element limit. See [413](troubleshooting#413). |

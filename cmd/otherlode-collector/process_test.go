@@ -608,6 +608,21 @@ func TestMain_EveryDocumentedSettingTakesEffect(t *testing.T) {
 		checkNoSecretsLogged(t, p, blockedLiteral, hiddenLiteral, unknownValue, processSecret)
 	})
 
+	t.Run("no forward key and a misspelled setting", func(t *testing.T) {
+		backend := newStandInBackend(t)
+		p := serveProcess(t, map[string]string{
+			"OTHERLODE_COLLECTOR_AUTH_TOKEN":    "agent-one",
+			"OTHERLODE_COLLECTOR_FORWARD_URL":   backend.URL,
+			"OTHERLODE_COLLECTOR_FORWARD_TOKEN": "key-one",
+		})
+		p.waitLog(`"level":"WARN"`, "OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN and OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE not set; payloads are forwarded without a key")
+		p.waitLog(`"level":"WARN"`, "not a setting of the collector", `"variable":"OTHERLODE_COLLECTOR_FORWARD_TOKEN"`)
+		p.expect(p.post("svc", "agent-two", ""), http.StatusUnauthorized)
+		p.waitLog(`"level":"WARN"`, "refusing a request whose token is not an agent token")
+		p.stop()
+		checkNoSecretsLogged(t, p, "key-one", "agent-one", "agent-two")
+	})
+
 	refusals := map[string]struct {
 		env  map[string]string
 		want string
@@ -629,6 +644,13 @@ func TestMain_EveryDocumentedSettingTakesEffect(t *testing.T) {
 				"OTHERLODE_COLLECTOR_REDACT_SECRET":       processSecret,
 			},
 			want: "equals the forward key",
+		},
+		"a redaction setting is misspelled": {
+			env: map[string]string{
+				"OTHERLODE_COLLECTOR_AUTH_TOKEN":      "agent-one",
+				"OTHERLODE_COLLECTOR_REDACT_LITERALS": "true",
+			},
+			want: "OTHERLODE_COLLECTOR_REDACT_LITERALS is not a setting of the collector",
 		},
 		"a pattern does not compile": {
 			env: map[string]string{

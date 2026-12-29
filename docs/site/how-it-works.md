@@ -40,8 +40,9 @@ The collector checks every setting at startup. If one is invalid, or two contrad
 - No agent token is set. You can opt out with `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH`, which leaves the endpoint open. See [tokens](tokens).
 - Redaction is on with no secret, or a secret is set with redaction off. See [redaction](redaction#set-the-secret).
 - A forward key is set with no forward URL.
+- A redaction setting's name is misspelled.
 
-So a typo in a redaction setting can't leave redaction off unnoticed. [Configuration](configuration) lists what each setting accepts.
+So a typo in a redaction setting's name or value can't leave redaction off unnoticed. Any other variable that starts with `OTHERLODE_COLLECTOR_` and isn't a setting gets a [warning at startup](troubleshooting#warnings-at-startup). [Configuration](configuration) lists what each setting accepts.
 
 The two token files are the only settings the collector reads again while it runs. If a file is broken then, the collector [keeps the last good tokens](tokens#when-a-file-cannot-be-read).
 
