@@ -6,28 +6,32 @@ order: 10
 
 The collector is one container image that you run between your agents and Otherlode. It's optional, and [Add a collector](add) says when you need one.
 
-You need two secrets:
+You need three secrets:
 
 - An **agent token**, which you make up. Your agents send it to the collector.
 - An **ingest key** from Otherlode, which the collector sends with everything it forwards. [Create an ingest key](/docs/server/connect#create-an-ingest-key) shows how to get one.
+- A **redaction secret**, which you make up. The collector uses it when it [blanks string literals](redaction). Leave it out only if the text in your conditions may leave your network.
 
 ## Run the image
 
-Make an agent token, then start the collector. Put your ingest key in place of `<your ingest key>`:
+Make an agent token and a redaction secret, then start the collector. Put your ingest key in place of `<your ingest key>`:
 
 ```bash
 TOKEN=$(openssl rand -hex 32)
+REDACT_SECRET=$(openssl rand -hex 32)
 docker run -d --name otherlode-collector \
 	-p 4319:4319 \
 	-e OTHERLODE_COLLECTOR_AUTH_TOKEN="$TOKEN" \
 	-e OTHERLODE_COLLECTOR_FORWARD_URL=https://ingest.otherlode.dev \
 	-e OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN="<your ingest key>" \
+	-e OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS=true \
+	-e OTHERLODE_COLLECTOR_REDACT_SECRET="$REDACT_SECRET" \
 	ghcr.io/otherlodehq/otherlode-collector:latest
 ```
 
-Keep the value of `TOKEN`, because every agent needs it. [Set and rotate tokens](tokens) shows how to use more than one token, and how to keep both secrets in files instead of environment variables.
+Keep both values. Every agent needs `TOKEN`, and every collector you run needs the same `REDACT_SECRET`. [Set and rotate tokens](tokens) shows how to use more than one token, and how to keep secrets in files instead of environment variables.
 
-If you want to [blank string literals](redaction), turn that on before you connect your agents. Turning it on later starts new history for every branch.
+To send string literals as they are, leave out both `REDACT` lines. Decide before you connect your agents. Turning redaction on later starts new history for every branch, and Otherlode keeps the literals it already stored.
 
 Every setting is an environment variable, and [Configuration](configuration) lists them all.
 
@@ -38,11 +42,20 @@ You can pull each release from either of two registries:
 - `ghcr.io/otherlodehq/otherlode-collector`
 - `registry.gitlab.com/otherlodehq/otherlode-collector`
 
-Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
+Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user, with the user ID 65532, and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
 
 ### Run it on Kubernetes
 
-This Deployment reads both secrets from a Secret named `otherlode-collector`, with the keys `agent-token` and `ingest-key`:
+Create a Secret for the collector. Put your ingest key in place of `<your ingest key>`:
+
+```bash
+kubectl create secret generic otherlode-collector \
+	--from-literal=agent-token="$(openssl rand -hex 32)" \
+	--from-literal=redact-secret="$(openssl rand -hex 32)" \
+	--from-literal=ingest-key="<your ingest key>"
+```
+
+Save this as `collector.yaml` and run `kubectl apply -f collector.yaml`:
 
 ```yaml
 apiVersion: apps/v1
@@ -59,6 +72,11 @@ spec:
       labels:
         app: otherlode-collector
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: collector
           image: ghcr.io/otherlodehq/otherlode-collector:latest
@@ -77,6 +95,28 @@ spec:
                 secretKeyRef:
                   name: otherlode-collector
                   key: ingest-key
+            - name: OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS
+              value: "true"
+            - name: OTHERLODE_COLLECTOR_REDACT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: otherlode-collector
+                  key: redact-secret
+            - name: OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES
+              value: "2"
+            - name: GOMEMLIMIT
+              value: 900MiB
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           readinessProbe:
             httpGet:
               path: /healthz
@@ -85,9 +125,42 @@ spec:
             httpGet:
               path: /healthz
               port: 4319
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otherlode-collector
+spec:
+  selector:
+    app: otherlode-collector
+  ports:
+    - port: 4319
+      targetPort: 4319
 ```
 
-Put a Service in front of it on port 4319. Agents in the cluster then use the Service's address as their `exportUrl`.
+[Rate and memory limits](limits#worst-case-memory) says how to size the memory for more decodes at a time. The collector stores nothing, so you can raise `replicas`. Each replica then applies the rate limit on its own.
+
+Your services need the agent token but not the ingest key, so give them a Secret of their own:
+
+```bash
+kubectl create secret generic otherlode \
+	--from-literal=token="$(kubectl get secret otherlode-collector -o jsonpath='{.data.agent-token}' | base64 -d)"
+```
+
+Then set these on each service's container. For a service in another namespace, create the Secret there, and put the collector's namespace after its name, as in `http://otherlode-collector.monitoring:4319`:
+
+```yaml
+env:
+  - name: OTHERLODE_EXPORT_URL
+    value: http://otherlode-collector:4319
+  - name: OTHERLODE_AUTH_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: otherlode
+        key: token
+```
+
+[Attach the agent](/docs/agent/attach#docker-and-kubernetes) has the rest of the agent's settings.
 
 The image has no shell, so a probe can't run a script. An exec probe that runs `/otherlode-collector healthcheck` works too.
 
