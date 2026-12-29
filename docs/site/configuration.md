@@ -11,7 +11,7 @@ The collector reads its settings once, at startup, so restart it after a change.
 ## Rules for every setting
 
 - **A bad value stops startup.** The collector logs one `ERROR` line that names the variable, and exits with code 1. It never falls back to the default. [Troubleshooting](troubleshooting#the-collector-does-not-start) lists the lines.
-- **A name it doesn't know has no effect, and logs a warning.** That is any variable that starts with `OTHERLODE_COLLECTOR_` and isn't on this page. If its name has `REDACT` in it, the collector [doesn't start](troubleshooting#the-environment-namespace-or-redaction-settings-are-wrong). It passes over the variables that Kubernetes adds for a Service, such as `OTHERLODE_COLLECTOR_SERVICE_HOST`.
+- **A name it doesn't know has no effect, and logs a warning.** That is any variable that starts with `OTHERLODE_COLLECTOR_` and isn't on this page. If its name has `REDACT` in it, the collector [doesn't start](troubleshooting#the-environment-namespace-or-redaction-settings-are-wrong). It passes over the variables that Kubernetes adds for a Service.
 - **It checks settings that have no effect too.** A forward timeout still has to parse when there is no forward URL, for example.
 - **An empty value counts as unset**, and gives the default.
 - **Spaces count**, except where a table below says that the collector trims them.
