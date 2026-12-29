@@ -251,16 +251,16 @@ The release pipeline signs every image it builds. To check that an image came fr
 For the GitHub image, run `gh attestation verify`. It needs the GitHub CLI signed in to any GitHub account (`gh auth login`):
 
 ```bash
-gh attestation verify oci://ghcr.io/otherlodehq/otherlode-collector:0.1.2 \
+gh attestation verify oci://ghcr.io/otherlodehq/otherlode-collector:0.1.3 \
   --repo otherlodehq/otherlode-collector \
-  --cert-identity https://github.com/otherlodehq/otherlode-collector/.github/workflows/release.yml@refs/tags/v0.1.2
+  --cert-identity https://github.com/otherlodehq/otherlode-collector/.github/workflows/release.yml@refs/tags/v0.1.3
 ```
 
 For the GitLab image, run `cosign verify`. It needs [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3.0 or later, and no account:
 
 ```bash
-cosign verify registry.gitlab.com/otherlodehq/otherlode-collector:0.1.2 \
-  --certificate-identity https://gitlab.com/otherlodehq/otherlode-collector//.gitlab-ci.yml@refs/tags/v0.1.2 \
+cosign verify registry.gitlab.com/otherlodehq/otherlode-collector:0.1.3 \
+  --certificate-identity https://gitlab.com/otherlodehq/otherlode-collector//.gitlab-ci.yml@refs/tags/v0.1.3 \
   --certificate-oidc-issuer https://gitlab.com
 ```
 
