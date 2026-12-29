@@ -102,6 +102,7 @@ The first four lines are the same for `OTHERLODE_COLLECTOR_SERVICE_NAMESPACE`, u
 | `OTHERLODE_COLLECTOR_SERVICE_NAMESPACE is "..", which no URL path can name` | Pick a namespace other than `.` and `..`. |
 | ``OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 2: error parsing regexp: missing closing ): `(oops` `` | Fix the pattern on that line. Lines count from 1, blank ones included. |
 | `OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS: strconv.ParseBool: parsing "yes": invalid syntax` | Use `true` or `false`. |
+| `OTHERLODE_COLLECTOR_REDACT_LITERALS is not a setting of the collector; refusing to start, since a misspelled redaction setting would leave redaction off or incomplete` | Correct the name, or unset the variable. [Configuration](configuration#redaction) lists the redaction settings. |
 
 ### The redaction secret is missing or unusable
 
@@ -136,6 +137,8 @@ The collector runs after these, though perhaps not the way you meant.
 | Log line | What it means |
 |---|---|
 | `OTHERLODE_COLLECTOR_FORWARD_URL not set; ingest payloads are only logged, not forwarded` | Agents get a `202` for payloads that go nowhere. [Set the forward URL](forwarding#set-the-forward-url). If agents already reported to this collector, stop their services first and start them again afterwards, as [Try it without forwarding](deploy#try-it-without-forwarding) explains. |
+| `OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN and OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE not set; payloads are forwarded without a key` | Otherlode refuses every payload with a `401`. [Set the forward key](tokens#set-the-forward-key). |
+| `not a setting of the collector, so it has no effect; check the spelling` | `variable` names a variable that starts with `OTHERLODE_COLLECTOR_` and isn't in [Configuration](configuration). Correct the name, or unset it. |
 | `OTHERLODE_COLLECTOR_AUTH_TOKEN and OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE not set; ingest endpoints are unauthenticated` | Anyone who can reach the collector can send it payloads. [Set an agent token](tokens#set-the-agent-token) anywhere but on your own machine. |
 | `forward URL uses plain http; the backend auth token is sent unencrypted` | Use an `https://` forward URL, unless you control the network all the way there. |
 | `rate limiting disabled; ingest endpoints accept requests unthrottled` | `OTHERLODE_COLLECTOR_RATE_LIMIT_RPS` is `0`. |
@@ -149,7 +152,7 @@ An error can come from the collector, from Otherlode through the collector, or f
 
 The collector checks the rate limit first, then the token, then the path and the method, and the payload last. So a wrong token gets a `401` even on a wrong path, and once you fix it you can still get a `404`.
 
-The collector logs nothing when it refuses a request with a `401`, `404`, `405`, `415` or `429`, or because the body is too large. To see those, look at the [ingest counters](monitoring#ingest-counters).
+The collector logs nothing when it refuses a request with a `404`, `405`, `415` or `429`, or because the body is too large. To see those, look at the [ingest counters](monitoring#ingest-counters).
 
 The agent's page says [what the agent logs and does](/docs/agent/troubleshooting#otherlode-or-the-collector-answers-with-a-status) for each status.
 
@@ -175,7 +178,13 @@ An agent never sends a payload with one of the faults below, since it ignores a 
 
 ### 401
 
-The body is `unauthorized`, with the header `WWW-Authenticate: Bearer realm="otherlode-collector"`. The agent sent no token, or one that the collector doesn't accept.
+The body is `unauthorized`, with the header `WWW-Authenticate: Bearer realm="otherlode-collector"`. The agent sent no token, or one that the collector doesn't accept. At most once a minute for each of the two, the collector logs `refusing a request with no bearer token` or `refusing a request whose token is not an agent token`:
+
+```text
+{"time":"...","level":"WARN","msg":"refusing a request whose token is not an agent token","remote_addr":"10.1.2.3:51234","unlogged_refusals":0}
+```
+
+`remote_addr` is the address that connected, so behind a proxy it is the proxy's. `unlogged_refusals` counts the ones since the last line that got none.
 
 1. Check that the agent's [`authToken`](/docs/agent/configuration#authtoken) is on the collector's list, letter for letter.
 2. If you just changed the token, see [A token rotation has not taken effect](#a-token-rotation-has-not-taken-effect).

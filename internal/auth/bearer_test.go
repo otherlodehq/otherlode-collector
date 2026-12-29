@@ -1,11 +1,15 @@
 package auth
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"go.otherlode.dev/collector/internal/ratelog"
 	"go.otherlode.dev/collector/metrics"
 )
 
@@ -15,7 +19,7 @@ func newTestHandler() (http.Handler, *bool) {
 		reached = true
 		w.WriteHeader(http.StatusOK)
 	})
-	return RequireBearerToken(NewTokenSet([]string{"s3cret"}), next), &reached
+	return RequireBearerToken(NewTokenSet([]string{"s3cret"}), slog.New(slog.DiscardHandler), next), &reached
 }
 
 func TestRequireBearerToken_CorrectToken_ReachesNext(t *testing.T) {
@@ -147,7 +151,7 @@ func TestRequireBearerToken_TokenList(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			reached := false
-			handler := RequireBearerToken(tokens, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			handler := RequireBearerToken(tokens, slog.New(slog.DiscardHandler), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				reached = true
 				w.WriteHeader(http.StatusOK)
 			}))
@@ -208,4 +212,47 @@ func TestTokenSet_ZeroValue_MatchesNothing(t *testing.T) {
 	if tokens.Matches("s3cret") {
 		t.Fatal("zero TokenSet matched a token")
 	}
+}
+
+func TestRequireBearerToken_Refusals_LoggedOnceAMinuteForEachReason(t *testing.T) {
+	now := time.Unix(1000, 0)
+	var log bytes.Buffer
+	handler := requireBearerToken(NewTokenSet([]string{"s3cret"}), slog.New(slog.NewJSONHandler(&log, nil)),
+		ratelog.New(refusalLogInterval, func() time.Time { return now }), http.NotFoundHandler())
+	send := func(header string) string {
+		log.Reset()
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		req.RemoteAddr = "192.0.2.7:5000"
+		if header != "" {
+			req.Header.Set("Authorization", header)
+		}
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+		return log.String()
+	}
+	check := func(line, msg, unlogged string) {
+		t.Helper()
+		for _, want := range []string{`"level":"WARN"`, `"msg":"` + msg + `"`, `"remote_addr":"192.0.2.7:5000"`, `"unlogged_refusals":` + unlogged + `}`} {
+			if !strings.Contains(line, want) {
+				t.Errorf("line %q lacks %s", line, want)
+			}
+		}
+		if strings.Contains(line, "wr0ng") {
+			t.Errorf("line holds the presented token: %q", line)
+		}
+	}
+	const wrong, missing = "refusing a request whose token is not an agent token", "refusing a request with no bearer token"
+
+	check(send("Bearer wr0ng"), wrong, "0")
+	check(send(""), missing, "0")
+	for range 2 {
+		if line := send("Bearer wr0ng2"); line != "" {
+			t.Errorf("a second refusal inside the minute logged %q", line)
+		}
+	}
+	if line := send("Bearer s3cret"); line != "" {
+		t.Errorf("an accepted request logged %q", line)
+	}
+	now = now.Add(refusalLogInterval)
+	check(send("Bearer wr0ng"), wrong, "2")
+	check(send("Basic wr0ng"), missing, "0")
 }

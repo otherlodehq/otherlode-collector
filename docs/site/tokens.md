@@ -24,7 +24,7 @@ Set the same token on each agent as [`authToken`](/docs/agent/configuration#auth
 
 The collector doesn't start with both variables set, or with an empty entry in the list, such as `a,,b` or a trailing comma. It doesn't start with neither set either, unless you set `OTHERLODE_COLLECTOR_INSECURE_NO_AUTH=1`. That accepts payloads from anyone who can reach the collector, so use it only on a machine nothing else can reach.
 
-An agent whose token the collector doesn't accept gets a `401`, and `otherlode_collector_auth_rejected_total` goes up. `/healthz` and `/metrics` need no token.
+An agent whose token the collector doesn't accept gets a `401`. The collector [logs a warning](troubleshooting#401), and `otherlode_collector_auth_rejected_total` goes up. `/healthz` and `/metrics` need no token.
 
 ## Keep a token out of the environment
 

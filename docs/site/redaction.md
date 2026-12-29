@@ -162,7 +162,9 @@ Otherlode stores and shows that run, but [makes no claim from it](/docs/server/h
 
 An agent can reach Otherlode without passing through your collector, for example in a test JVM that was set up in a hurry. To catch that, an admin can turn on [Require redacted payloads](/docs/server/require-redaction) in Otherlode.
 
-With redaction on, the collector sends its secret's fingerprint in an `Otherlode-Redaction` header with every payload. Once you require it, Otherlode refuses a payload with no fingerprint, or with another secret's. The collector passes the `403` on to the agent and logs the reason as `backend_error`:
+With redaction on, the collector sends its secret's fingerprint in an `Otherlode-Redaction` header with every payload. Once you require it, Otherlode refuses a payload with no fingerprint, or with another secret's. It doesn't store a refused payload, but by then the payload has already left your network, with any literals that were not blanked. To stop such a payload from leaving, [block Otherlode's ingest host](/docs/server/require-redaction) for everything but the collector.
+
+The collector passes the `403` on to the agent and logs the reason as `backend_error`:
 
 ```text
 {"time":"...","level":"WARN","msg":"sink refused delta batch","error":"sink answered Forbidden: backend returned 403 Forbidden for service \"demo\" instance \"i1\"","status":403,"unlogged_sink_refusals":0,"backend_error":"redaction_secret_mismatch"}

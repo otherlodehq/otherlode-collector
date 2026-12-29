@@ -71,6 +71,15 @@ func main() {
 	}
 	level.Set(logLevel)
 
+	unknown, err := unknownSettings(os.Environ())
+	if err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
+	}
+	for _, name := range unknown {
+		logger.Warn("not a setting of the collector, so it has no effect; check the spelling", "variable", name)
+	}
+
 	addr := resolveAddr(os.Getenv("OTHERLODE_COLLECTOR_ADDR"))
 
 	redactCfg, err := resolveRedaction(os.Getenv("OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES"), os.Getenv("OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS"))
