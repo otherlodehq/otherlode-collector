@@ -42,7 +42,7 @@ You can pull each release from either of two registries:
 - `ghcr.io/otherlodehq/otherlode-collector`
 - `registry.gitlab.com/otherlodehq/otherlode-collector`
 
-Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. The image runs as a non-root user, with the user ID 65532, and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
+Both have `linux/amd64` and `linux/arm64`. Each registry builds its own image from the same release tag, so their digests differ. GitHub's has no image for 0.1.1. The image runs as a non-root user, with the user ID 65532, and has no shell. It listens on port 4319 on every address, or on what you set in `OTHERLODE_COLLECTOR_ADDR`, whose default is `:4319`.
 
 ### Run it on Kubernetes
 
@@ -222,6 +222,27 @@ The agents count those payloads as delivered and don't send them again. So befor
 Both registries tag each release `X.Y.Z`, `X.Y` and `latest`. A tag such as `0.1` follows the patch releases of that minor version, and `latest` follows every release.
 
 Run the latest one, and upgrade the collector before the agents that send to it. With redaction on, a collector that is older than an agent drops the fields it doesn't know, and Otherlode then makes no claim from that agent's run. See [Run the latest collector](how-it-works#run-the-latest-collector).
+
+### Upgrade the collector
+
+The collector stores nothing, and an agent that gets no answer sends its counts again, so you can replace a running collector at any time. Read [the changelog](https://github.com/otherlodehq/otherlode-collector/blob/master/CHANGELOG.md) first.
+
+In Docker, pull the image, remove the container and start it again with the same `docker run` command as before:
+
+```bash
+docker pull ghcr.io/otherlodehq/otherlode-collector:latest
+docker rm -f otherlode-collector
+```
+
+Use the same tokens and the same redaction secret. A new redaction secret [starts new history](redaction#changing-the-secret-starts-new-history) for every branch.
+
+In Kubernetes, a pod with the `latest` tag pulls the image each time it starts:
+
+```bash
+kubectl rollout restart deployment/otherlode-collector
+```
+
+If you name a version in `collector.yaml`, change it there and apply the file again. The `listening` line in the log then has the new `version`.
 
 ### Check where an image was built
 

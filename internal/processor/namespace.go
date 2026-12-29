@@ -38,6 +38,9 @@ func NewNamespace(next ingest.Sink, cfg NamespaceConfig, logger *slog.Logger) *N
 	if logger == nil {
 		logger = slog.Default()
 	}
+	for _, label := range ingest.PayloadLabels() {
+		metrics.NamespaceMismatch.Show(label)
+	}
 	return &Namespace{next: next, cfg: cfg, logger: logger}
 }
 

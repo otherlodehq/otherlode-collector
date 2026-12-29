@@ -77,6 +77,8 @@ func registerRoutes(mux *http.ServeMux, cfg routeConfig) (*forward.ForwardingSin
 			"blocked_values", len(cfg.Redaction.BlockedValues), "all_literals", cfg.Redaction.AllLiterals,
 			"secret_fingerprint", fingerprint)
 		sink = processor.NewRedaction(sink, cfg.Redaction, logger)
+	} else {
+		logger.Info("redaction is off; string literals and branch keys pass through as the agent sent them")
 	}
 	handler := ingest.NewHandler(sink, logger,
 		ingest.WithMaxConcurrentDecodes(cfg.MaxDecodes),

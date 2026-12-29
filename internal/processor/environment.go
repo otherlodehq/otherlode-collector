@@ -74,6 +74,9 @@ func NewEnvironment(next ingest.Sink, cfg EnvironmentConfig, logger *slog.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
+	for _, label := range ingest.PayloadLabels() {
+		metrics.EnvironmentMismatch.Show(label)
+	}
 	return &Environment{next: next, cfg: cfg, logger: logger}
 }
 

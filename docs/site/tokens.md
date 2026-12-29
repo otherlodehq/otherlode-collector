@@ -94,6 +94,27 @@ Whether a new value reaches the collector depends on how you mount the file:
 
 Look for the `token file changed` line to check that the new value arrived.
 
+To mount the Secret from [Run it on Kubernetes](deploy#run-it-on-kubernetes) as files, replace the `env` entries for the agent token and the ingest key with these, and add the volume:
+
+```yaml
+    spec:
+      containers:
+        - name: collector
+          env:
+            - name: OTHERLODE_COLLECTOR_AUTH_TOKEN_FILE
+              value: /etc/otherlode/agent-token
+            - name: OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN_FILE
+              value: /etc/otherlode/ingest-key
+          volumeMounts:
+            - name: secrets
+              mountPath: /etc/otherlode
+              readOnly: true
+      volumes:
+        - name: secrets
+          secret:
+            secretName: otherlode-collector
+```
+
 ## Set the forward key
 
 [Create an ingest key](/docs/server/connect#create-an-ingest-key) in Otherlode, and give it to the collector in one of these variables, together with `OTHERLODE_COLLECTOR_FORWARD_URL`:

@@ -65,6 +65,13 @@ func (c *Counter) Add(n int64, values ...string) {
 	c.get(values).Add(n)
 }
 
+// Show creates the series identified by values at 0, so it is served before
+// its first increment. It leaves a series that exists as it is. Values must
+// match the counter's labels as in Add.
+func (c *Counter) Show(values ...string) {
+	c.Add(0, values...)
+}
+
 // Value returns the count of the series identified by values, or 0 if the
 // series does not exist. It never creates a series. Values must match the
 // counter's labels as in Add.
