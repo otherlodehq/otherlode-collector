@@ -14,7 +14,6 @@ ends the section that the script and the workflow read.
 - **A warning at startup when no forward key is set.** With a forward URL and no key, Otherlode refuses every payload.
 - **A warning at startup for each variable that starts with `OTHERLODE_COLLECTOR_` and isn't a setting.** It names the variable.
 - **A warning when the collector refuses an agent's token.** It logs one line at most once a minute for a wrong token, and one for a missing token, with the address that connected and never the token.
-
 - **A line at startup when redaction is off.** The collector logged only that redaction was on.
 
 ### Changed

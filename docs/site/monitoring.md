@@ -62,13 +62,13 @@ groups:
         for: 10m
 ```
 
-`OtherlodeNothingDelivered` also fires when no agent is running, such as overnight for a service that you stop.
+`OtherlodeCollectorDown` fires when no collector reports at all. To catch one of several, alert on `up == 0` for your scrape job. `OtherlodeNothingDelivered` also fires when no agent is running, such as overnight for a service that you stop.
 
 ## Read the metrics
 
 `GET /metrics` serves the counters in the Prometheus text format. They hold only counts, and nothing from your code or about your services.
 
-Every metric is a counter that starts again at 0 when the collector restarts, so query it with `increase()` or `rate()`. Every series that the collector can count is there at 0 from the start, so an alert sees the first increase. A setting that is off has no series: without a forward URL there are no forwarding counters, for example.
+Every metric is a counter that starts again at 0 when the collector restarts, so query it with `increase()` or `rate()`. Every series that the collector can count is there at 0 from the start, so an alert sees the first increase. Without a forward URL there are no forwarding counters, and a stamping or redaction counter is there only when its setting is on.
 
 The `payload` label is `deltas`, `manifest`, `static_baseline` or `class_listing`.
 
