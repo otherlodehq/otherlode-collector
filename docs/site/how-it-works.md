@@ -29,7 +29,7 @@ An agent sends running totals, and leaves out any total that was confirmed and h
 
 While Otherlode is down, your agents hold their counts in memory and send them again at each flush. The collector has no queue to fill up. An agent that keeps running loses nothing, and catches up from its own totals when Otherlode answers again. Until then, what you see in Otherlode leaves out the hits it hasn't received.
 
-A process that stops during the outage takes its undelivered counts with it, so Otherlode never hears about the code that ran only in that time. The agent's page covers [what a crash loses](/docs/agent/data-sent#what-a-crash-loses), and how the agent [tells Otherlode that counts are missing](/docs/agent/data-sent#pending-counts) when it can.
+A process that stops during the outage takes its undelivered counts with it, so Otherlode never hears about the code that ran only in that time. That code, or an endpoint called only then, can read as never hit or never called, with nothing to say that counts are missing. A deploy during an outage does this to every instance it replaces, so hold deploys until the outage is over if you can. The agent's page covers [what a crash loses](/docs/agent/data-sent#what-a-crash-loses), and how the agent [tells Otherlode that counts are missing](/docs/agent/data-sent#pending-counts) when it can.
 
 A slow Otherlode makes each agent's send slower, up to the [time limits](forwarding#time-limits). Past those the agent gets a `503`, and `otherlode_collector_forward_failed_total` goes up.
 
