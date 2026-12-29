@@ -17,7 +17,7 @@ ends the section that the script and the workflow read.
 
 ### Changed
 
-- **A misspelled redaction setting stops startup.** A variable that starts with `OTHERLODE_`, has `REDACT` in its name and isn't a setting was ignored, which could leave redaction off. Unset any such variable before you upgrade.
+- **An unknown variable with `REDACT` in its name stops startup.** One that starts with `OTHERLODE_` and isn't a setting was ignored, which could leave redaction off. Unset any such variable before you upgrade.
 
 ## [0.1.2] - 2026-12-22
 
