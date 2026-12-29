@@ -107,3 +107,9 @@ Give the container a stop timeout longer than 10 seconds, or the runtime may kil
 ## Proxies
 
 The collector uses `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, or their lowercase forms, when it forwards. Set them before it starts. It never uses a proxy for `localhost` or a loopback address.
+
+If your proxy opens TLS connections and signs them with a certificate authority of your own, the collector logs `x509: certificate signed by unknown authority` and counts the forward as `transport`. Mount a PEM file that holds your authority's certificate and the public ones you need, and name it in `SSL_CERT_FILE`:
+
+```bash
+SSL_CERT_FILE=/etc/otherlode/ca-bundle.pem
+```

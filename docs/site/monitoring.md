@@ -27,7 +27,7 @@ The image runs this command as its Docker health check, every 10 seconds, with a
 | Alert on | What it means |
 |---|---|
 | `otherlode_collector_forward_failed_total` rising for several minutes | Otherlode isn't storing payloads. The [`reason`](#forwarding-counters) says why. A single failure is normal, for example while Otherlode deploys. |
-| `otherlode_collector_forward_delivered_total` flat while agents run | Nothing reaches Otherlode. |
+| `otherlode_collector_forward_delivered_total{payload="deltas"}` flat while agents run | Nothing reaches Otherlode. Every agent sends `deltas` at each flush, and the other three payloads mostly at startup, so a flat count of those is normal. |
 | Any increase in `otherlode_collector_token_reload_failures_total` | A token file is broken, and the collector still uses the tokens it read before. |
 | Any increase in `otherlode_collector_fields_stripped_total` | The collector is older than an agent, and Otherlode makes no claim from that agent's run. [Upgrade the collector](troubleshooting#the-collector-warns-that-it-dropped-fields-it-does-not-know). |
 | `otherlode_collector_forward_notices_total` rising | Otherlode stores payloads from a service or environment that it [doesn't track](troubleshooting#otherlode-stores-a-payload-but-does-not-track-it), and makes no findings for it. |
@@ -36,11 +36,39 @@ Failed forwards lose nothing while your agents keep running, because each agent 
 
 A rise in `otherlode_collector_auth_rejected_total` or `otherlode_collector_rate_limited_total` means that some client sends the wrong token, or too many requests. What is normal depends on your fleet.
 
+These are the same alerts as Prometheus rules. Change the windows to suit your fleet:
+
+```yaml
+groups:
+  - name: otherlode-collector
+    rules:
+      - alert: OtherlodeCollectorDown
+        expr: absent(otherlode_collector_ingest_accepted_total)
+        for: 5m
+      - alert: OtherlodeForwardsFailing
+        expr: sum by (reason) (increase(otherlode_collector_forward_failed_total[10m])) > 0
+        for: 15m
+      - alert: OtherlodeNothingDelivered
+        expr: sum(increase(otherlode_collector_forward_delivered_total{payload="deltas"}[15m])) == 0
+        for: 5m
+      - alert: OtherlodeTokenFileBroken
+        expr: sum by (file) (increase(otherlode_collector_token_reload_failures_total[10m])) > 0
+      - alert: OtherlodeCollectorTooOld
+        expr: sum(increase(otherlode_collector_fields_stripped_total[1h])) > 0
+      - alert: OtherlodeNotTracked
+        expr: sum by (notice) (increase(otherlode_collector_forward_notices_total[1h])) > 0
+      - alert: OtherlodeAgentsRefused
+        expr: sum(increase(otherlode_collector_auth_rejected_total[10m])) > 0
+        for: 10m
+```
+
+`OtherlodeNothingDelivered` also fires when no agent is running, such as overnight for a service that you stop.
+
 ## Read the metrics
 
 `GET /metrics` serves the counters in the Prometheus text format. They hold only counts, and nothing from your code or about your services.
 
-Every metric is a counter that starts again at 0 when the collector restarts, so query it with `increase()` or `rate()`. A counter that has labels shows a series only once it has something to count. The token file counter is the exception, and shows 0 for each file you use.
+Every metric is a counter that starts again at 0 when the collector restarts, so query it with `increase()` or `rate()`. Every series that the collector can count is there at 0 from the start, so an alert sees the first increase. A setting that is off has no series: without a forward URL there are no forwarding counters, for example.
 
 The `payload` label is `deltas`, `manifest`, `static_baseline` or `class_listing`.
 
@@ -72,7 +100,7 @@ The reasons for a rejected request:
 
 ### Forwarding counters
 
-These have no series without a forward URL.
+These need a forward URL.
 
 | Counter | Labels | Counts |
 |---|---|---|
@@ -143,4 +171,4 @@ If the collector exits at startup, its last line is an `ERROR` that names the se
 | `WARN` | `token file re-read failed; keeping the last good value` | Every 30 seconds while the file is broken. See [A token rotation has not taken effect](troubleshooting#a-token-rotation-has-not-taken-effect). |
 | `ERROR` | `server stopped` or `graceful shutdown failed` | As the collector exits with code 1, because of an error or because requests didn't finish [within 10 seconds](forwarding#shutdown) |
 
-At `info`, the collector also logs `otherlode-collector listening`, `shutting down`, `token file changed`, `token file re-read recovered`, and the environment, namespace and redaction settings it applies.
+At `info`, the collector also logs `otherlode-collector listening`, `shutting down`, `token file changed`, `token file re-read recovered`, and the environment, namespace and redaction settings it applies. With redaction off, it logs `redaction is off; string literals and branch keys pass through as the agent sent them`.

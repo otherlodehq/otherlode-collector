@@ -72,6 +72,21 @@ var (
 	classListingKind   = payloadKind{label: "class_listing", name: "class listing", message: (&otherlodepb.ClassListing{}).ProtoReflect().Descriptor(), limit: MaxClassListingElements}
 )
 
+var payloadKinds = []payloadKind{deltaBatchKind, manifestKind, staticBaselineKind, classListingKind}
+
+var rejectReasons = []string{
+	"content_type", "too_large", tooManyElementsReason, "read", "malformed", "invalid", "busy", "timeout", "canceled", "sink",
+}
+
+// PayloadLabels returns the metrics label of every payload type.
+func PayloadLabels() []string {
+	labels := make([]string, 0, len(payloadKinds))
+	for _, kind := range payloadKinds {
+		labels = append(labels, kind.label)
+	}
+	return labels
+}
+
 // PayloadLabel returns the metrics label for the payload type served at
 // path: "deltas", "manifest", "static_baseline" or "class_listing". Any
 // other path gives "deltas".
@@ -184,6 +199,12 @@ func NewHandler(sink Sink, logger *slog.Logger, opts ...HandlerOption) *Handler 
 	h := &Handler{sink: sink, logger: logger, slotWait: maxSlotWait, sinkLog: ratelog.New(busyLogInterval, time.Now), refuseLog: ratelog.New(busyLogInterval, time.Now)}
 	for _, opt := range opts {
 		opt(h)
+	}
+	for _, label := range PayloadLabels() {
+		metrics.IngestAccepted.Show(label)
+		for _, reason := range rejectReasons {
+			metrics.IngestRejected.Show(label, reason)
+		}
 	}
 	return h
 }

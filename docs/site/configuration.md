@@ -112,5 +112,6 @@ With any other argument, it prints `usage: otherlode-collector [healthcheck]` an
 | Variable | Effect |
 |---|---|
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | The [proxy that forwards go through](forwarding#proxies). |
+| `SSL_CERT_FILE` | A PEM file of the certificate authorities to trust. See [Proxies](forwarding#proxies). |
 | `GOMAXPROCS` | How many CPUs Go uses, and the default for `OTHERLODE_COLLECTOR_MAX_CONCURRENT_DECODES`. |
 | `GOMEMLIMIT` | Go's soft memory limit. See [Bound the memory](limits#worst-case-memory). |

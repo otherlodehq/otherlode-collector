@@ -85,9 +85,17 @@ The collector logs this line at startup when redaction is on:
 - `otherlode_collector_redacted_literals_total` counts the literals blanked.
 - `otherlode_collector_redacted_case_keys_total` counts the [case keys](#case-keys-that-are-a-hash-code) removed.
 
-Each appears only once there is something to count. The `payload` label is `manifest` or `static_baseline`, the two payloads that hold conditions.
+Both are there at 0 from the start when redaction is on, and missing when it is off. The `payload` label is `manifest` or `static_baseline`, the two payloads that hold conditions.
 
-A redaction setting that the collector can't use stops it at startup, so a typo can't leave redaction off. The error for a bad pattern gives its line number, counting blank lines, and quotes the part it can't read:
+With redaction off, the collector logs this line instead:
+
+```text
+{"time":"...","level":"INFO","msg":"redaction is off; string literals and branch keys pass through as the agent sent them"}
+```
+
+Look for one of the two lines after each change to the collector's settings. A redaction setting that the collector can't use stops it at startup, and so does a variable that starts with `OTHERLODE_`, has `REDACT` in its name and isn't a setting. A name that starts with anything else, such as `REDACT_ALL_LITERALS`, isn't checked, and leaves redaction off.
+
+The error for a bad pattern gives its line number, counting blank lines, and quotes the part it can't read:
 
 ```text
 OTHERLODE_COLLECTOR_REDACT_BLOCKED_VALUES line 3: error parsing regexp: missing closing ): `(oops`

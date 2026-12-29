@@ -15,8 +15,11 @@ ends the section that the script and the workflow read.
 - **A warning at startup for each variable that starts with `OTHERLODE_COLLECTOR_` and isn't a setting.** It names the variable.
 - **A warning when the collector refuses an agent's token.** It logs one line at most once a minute for a wrong token, and one for a missing token, with the address that connected and never the token.
 
+- **A line at startup when redaction is off.** The collector logged only that redaction was on.
+
 ### Changed
 
+- **Every counter starts at 0.** A series appeared only with its first count, so Prometheus never saw that first increase, and an alert on it stayed silent.
 - **An unknown variable with `REDACT` in its name stops startup.** One that starts with `OTHERLODE_` and isn't a setting was ignored, which could leave redaction off. Unset any such variable before you upgrade.
 
 ## [0.1.2] - 2026-12-22

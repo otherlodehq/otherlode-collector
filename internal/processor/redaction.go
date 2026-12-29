@@ -77,6 +77,13 @@ func NewRedaction(next ingest.Sink, cfg RedactionConfig, logger *slog.Logger) *R
 	if logger == nil {
 		logger = slog.Default()
 	}
+	for _, label := range ingest.PayloadLabels() {
+		metrics.FieldsStripped.Show(label)
+	}
+	for _, path := range []string{ingest.ManifestPath, ingest.StaticBaselinePath} {
+		metrics.RedactedLiterals.Show(ingest.PayloadLabel(path))
+		metrics.RedactedCaseKeys.Show(ingest.PayloadLabel(path))
+	}
 	return &Redaction{next: next, cfg: cfg, logger: logger, warnedRuns: make(map[string]struct{})}
 }
 

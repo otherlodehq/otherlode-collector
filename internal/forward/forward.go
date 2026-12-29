@@ -193,6 +193,17 @@ func NewForwardingSink(cfg Config) (*ForwardingSink, error) {
 		cfg.Logger.Warn("forward URL uses plain http; the backend auth token is sent unencrypted", "url", cfg.URL)
 	}
 
+	for _, label := range ingest.PayloadLabels() {
+		metrics.ForwardDelivered.Show(label)
+		for _, reason := range failureReasons {
+			metrics.ForwardFailed.Show(label, reason)
+		}
+	}
+	for notice := range noticeMessages {
+		metrics.ForwardNotices.Show(string(notice))
+	}
+	metrics.ForwardNotices.Show(unknownNotice)
+
 	ctx, cancel := context.WithCancel(context.Background())
 	return &ForwardingSink{
 		cfg:       cfg,
@@ -284,6 +295,11 @@ func (s *ForwardingSink) AcceptStaticBaseline(ctx context.Context, baseline *oth
 // AcceptClassListing posts listing to the backend and waits for its answer.
 func (s *ForwardingSink) AcceptClassListing(ctx context.Context, listing *otherlodepb.ClassListing) ([]ingest.Notice, error) {
 	return nil, s.forward(ctx, listing, instanceOf(listing.GetResource()), ingest.ClassListingPath)
+}
+
+var failureReasons = []string{
+	"server_error", "timeout", "transport", "rejected", "unexpected_status", "rate_limited", "busy",
+	"canceled", "shutting_down", "marshal", "request",
 }
 
 func (s *ForwardingSink) begin() bool {

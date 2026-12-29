@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -697,5 +698,98 @@ func TestServer_Timeouts(t *testing.T) {
 	}
 	if got := newServer(nil).WriteTimeout; got <= requestBudget {
 		t.Errorf("WriteTimeout = %v, want above requestBudget %v", got, requestBudget)
+	}
+}
+
+func documentedReasons(t *testing.T, counter string) []string {
+	t.Helper()
+	page, err := os.ReadFile("../../docs/site/monitoring.md")
+	if err != nil {
+		t.Fatalf("read the docs page: %v", err)
+	}
+	heading := map[string]string{
+		"ingest_rejected_total": "The reasons for a rejected request:",
+		"forward_failed_total":  "The reasons for a failed forward",
+	}[counter]
+	_, rest, found := strings.Cut(string(page), heading)
+	if !found {
+		t.Fatalf("the docs page has no %q", heading)
+	}
+	_, table, _ := strings.Cut(rest, "|---|")
+	table, _, _ = strings.Cut(table, "\n\n")
+	var reasons []string
+	for _, row := range strings.Split(table, "\n")[1:] {
+		cell := strings.Split(row, "|")[1]
+		for reason := range strings.SplitSeq(cell, ",") {
+			reasons = append(reasons, strings.Trim(reason, " `"))
+		}
+	}
+	return reasons
+}
+
+func TestMetrics_EverySeriesOfAFeatureThatIsOnStartsAtZero(t *testing.T) {
+	p := serveProcess(t, map[string]string{
+		"OTHERLODE_COLLECTOR_AUTH_TOKEN": "agent-token", "OTHERLODE_COLLECTOR_ENVIRONMENT": "staging", "OTHERLODE_COLLECTOR_SERVICE_NAMESPACE": "shop",
+		"OTHERLODE_COLLECTOR_FORWARD_URL": "https://backend.invalid", "OTHERLODE_COLLECTOR_FORWARD_AUTH_TOKEN": "forward-key",
+		"OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS": "true", "OTHERLODE_COLLECTOR_REDACT_SECRET": processSecret,
+	})
+	var want []string
+	add := func(series string, args ...any) {
+		want = append(want, fmt.Sprintf("otherlode_collector_"+series+" 0", args...))
+	}
+	for _, payload := range []string{"deltas", "manifest", "static_baseline", "class_listing"} {
+		for _, counter := range []string{"ingest_accepted", "forward_delivered", "fields_stripped", "environment_mismatch", "namespace_mismatch"} {
+			add("%s_total{payload=%q}", counter, payload)
+		}
+		for _, counter := range []string{"ingest_rejected_total", "forward_failed_total"} {
+			for _, reason := range documentedReasons(t, counter) {
+				add("%s{payload=%q,reason=%q}", counter, payload, reason)
+			}
+		}
+	}
+	for _, payload := range []string{"manifest", "static_baseline"} {
+		add("redacted_literals_total{payload=%q}", payload)
+		add("redacted_case_keys_total{payload=%q}", payload)
+	}
+	for _, notice := range []string{"service-over-cap", "environment-not-tracked", "unknown"} {
+		add("forward_notices_total{notice=%q}", notice)
+	}
+	add("auth_rejected_total")
+	add("rate_limited_total")
+
+	var got []string
+	for line := range strings.Lines(p.metrics()) {
+		if !strings.HasPrefix(line, "#") {
+			got = append(got, strings.TrimSpace(line))
+		}
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("series at startup:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestMetrics_AFeatureThatIsOffHasNoSeries(t *testing.T) {
+	p := serveProcess(t, map[string]string{"OTHERLODE_COLLECTOR_AUTH_TOKEN": "agent-token"})
+	for line := range strings.Lines(p.metrics()) {
+		for _, counter := range []string{"forward_", "redacted_", "fields_stripped_", "environment_mismatch_", "namespace_mismatch_"} {
+			if strings.HasPrefix(line, "otherlode_collector_"+counter) {
+				t.Errorf("series %q for a feature that is off", strings.TrimSpace(line))
+			}
+		}
+	}
+}
+
+func TestStartup_SaysWhetherRedactionIsOn(t *testing.T) {
+	const off = `"msg":"redaction is off; string literals and branch keys pass through as the agent sent them"`
+	plain := serveProcess(t, map[string]string{"OTHERLODE_COLLECTOR_AUTH_TOKEN": "agent-token"})
+	plain.waitLog(`"level":"INFO"`, off)
+
+	redacting := serveProcess(t, map[string]string{
+		"OTHERLODE_COLLECTOR_AUTH_TOKEN": "agent-token", "OTHERLODE_COLLECTOR_REDACT_ALL_LITERALS": "true", "OTHERLODE_COLLECTOR_REDACT_SECRET": processSecret,
+	})
+	if strings.Contains(redacting.logs(), off) {
+		t.Errorf("a collector that redacts says redaction is off:\n%s", redacting.logs())
 	}
 }
