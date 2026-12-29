@@ -9,6 +9,8 @@ ends the section that the script and the workflow read.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-29
+
 ### Added
 
 - **A warning at startup when no forward key is set.** With a forward URL and no key, Otherlode refuses every payload.
@@ -62,7 +64,8 @@ The first release of the Otherlode collector, an optional service that receives 
 - **Configuration** through `OTHERLODE_COLLECTOR_*` environment variables. A value it can't use stops startup with an error that names the variable.
 - **The `ingest` Go package**, with the collector's own `ingest.Handler` and the `ingest.Sink` interface your backend implements.
 
-[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/otherlodehq/otherlode-collector/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/otherlodehq/otherlode-collector/releases/tag/v0.1.0
