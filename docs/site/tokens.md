@@ -42,6 +42,15 @@ new-token
 
 Put one token on each line. The collector trims spaces around it, and skips blank lines and lines that start with `#`, so a token in a file can't start with `#`. The path must lead to a regular file of at most 1 MiB. A symbolic link to one works.
 
+The collector's image runs as the user ID 65532, and that user has to be able to read the file. For a file on a Docker host, give it to that user and nobody else, then mount it:
+
+```bash
+sudo chown 65532 collector-tokens
+sudo chmod 400 collector-tokens
+```
+
+Without that, the collector stops at startup with `permission denied`. In Kubernetes, a Secret [mounted as a volume](#change-a-mounted-secret) can be read by that user unless you set a stricter `defaultMode`.
+
 The collector reads the file again every 30 seconds. When its tokens have changed, it logs how many there are:
 
 ```text
@@ -63,6 +72,21 @@ After that, the collector keeps the last good tokens, so a broken file can't loc
 Each failure also adds one to `otherlode_collector_token_reload_failures_total{file="auth"}`. Alert on it, because nothing else tells you that your new tokens didn't load. The collector logs `token file re-read recovered` once the file is good again.
 
 A file that holds the redaction secret counts as broken too.
+
+## Give each team its own token
+
+The collector accepts every token on its list, so you can make one for each team or service. If one leaks, you replace it without touching the others:
+
+```text
+# checkout team
+<the checkout team's token>
+# billing team
+<the billing team's token>
+```
+
+To take a team's access away, delete its line. The collector refuses that token within 30 seconds.
+
+A token only lets an agent in. It doesn't limit which service names the agent can report, and neither the collector's log nor Otherlode says which token a payload came with.
 
 ## Rotate the agent token
 
